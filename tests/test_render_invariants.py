@@ -317,8 +317,8 @@ def test_human_drop_wire_carries_complete_safe_canonical_records(shape):
         "statements": [
             {
                 "id": statement.id,
-                "evidence_unit_ids": [kept.id, spanned.id, unspanned.id],
-                "missing_evidence_unit_ids": [spanned.id, unspanned.id],
+                "missing_evidence_runs": "RUNS",
+                "evidence_count": 3,
                 "origins": [
                     {"source": "kept.md", "ref": "line:1", "char_span": [0, 25]},
                     {
@@ -338,6 +338,10 @@ def test_human_drop_wire_carries_complete_safe_canonical_records(shape):
         "statements": records["statement"],
     }
 
+    # Missing evidence is named by the unit runs that hold it (D-068).
+    expected["statements"][0]["missing_evidence_runs"] = [
+        run["sha256"] for run in expected["units"]
+    ]
     assert observed == expected
     wire = "\n".join(raw_record_lines)
     assert "`" not in wire

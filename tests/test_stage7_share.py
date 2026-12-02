@@ -253,7 +253,7 @@ def test_budgeted_no_cite_drop_origins_move_to_source_map(shape: str) -> None:
     assert len(text.encode("utf-8")) == raised.value.required
     assert "drop-v2/unit-run" in text
     assert "drop-v2/statement" in text
-    assert omitted.id in text
+    # The omitted unit is addressed by its run and its origin (D-060, D-068).
     assert f"statement-{statement.id}" in text
     origin = render_module._source_map_origin_label(omitted.origin)
     if shape == "html":

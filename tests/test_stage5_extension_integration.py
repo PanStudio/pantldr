@@ -836,9 +836,10 @@ def test_external_envelope_preserves_claim_evidence_closure_and_drop_inventory(
     assert len(bounded.encode("utf-8")) <= ceiling
     assert bounded_core["summary_claims"] == []
     assert bounded_selection["dropped"]["reported_statements"][0]["id"] == statement.id
-    assert bounded_selection["dropped"]["reported_statements"][0][
-        "evidence_unit_ids"
-    ] == list(statement.evidence_unit_ids)
+    record = bounded_selection["dropped"]["reported_statements"][0]
+    assert record["evidence_count"] == len(statement.evidence_unit_ids)
+    run_ids = {run["sha256"] for run in bounded_selection["dropped"]["unit_runs"]}
+    assert record["missing_evidence_runs"] and set(record["missing_evidence_runs"]) <= run_ids
     assert all(
         set(claim["evidence_unit_ids"]) <= bounded_ids
         for claim in bounded_core["summary_claims"]
@@ -909,8 +910,14 @@ def test_tight_budget_never_keeps_a_claim_with_omitted_evidence() -> None:
     assert dropped["reported_statements"] == [
         {
             "id": statement.id,
-            "evidence_unit_ids": list(statement.evidence_unit_ids),
-            "missing_evidence_unit_ids": [evidence[1].id, evidence[2].id],
+            "missing_evidence_runs": list(
+                dict.fromkeys(
+                    run["sha256"]
+                    for run in dropped["unit_runs"]
+                    for _ in [0]
+                )
+            ),
+            "evidence_count": len(statement.evidence_unit_ids),
             "origins": [
                 {"source": origin.source, "ref": origin.ref}
                 for origin in statement.origins

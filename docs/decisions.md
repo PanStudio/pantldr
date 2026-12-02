@@ -12,6 +12,18 @@ that names the entry it replaces.
 
 ## 2026-12-01 · Maintainer decisions on relations and gaps
 
+### D-068 · Statement omission records name missing evidence by unit runs
+
+**Decided.** Maintainer decision. A statement's omission record replaces
+`evidence_unit_ids` and `missing_evidence_unit_ids` with
+`missing_evidence_runs`, the distinct `sha256` values of the D-060 unit runs
+that contain its omitted evidence, in evidence order, plus `evidence_count`.
+The claim's origins stay in the record.
+
+**Why.** Collection claims cite thousands of units, and on the PanCode guide
+folder three records took about 190 KB. Each omitted unit is already addressed
+by its run.
+
 ### D-067 · Budgeted output digests fusion candidates
 
 **Decided.** Maintainer decision. Under a budget, `manifest.fusion.candidates`

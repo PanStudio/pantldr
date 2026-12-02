@@ -827,7 +827,8 @@ def _prepare_bundle(
     if requested is not None:
         _digest_fusion_candidates(bundle)
     selected_ids = {unit.id for unit in bundle.units}
-    records = _drop_unit_runs(result, selected)
+    run_of_unit: dict[str, str] = {}
+    records = _drop_unit_runs(result, selected, run_of_unit)
     dropped_unit_count = sum(record["count"] for record in records)
     relation_records = [
         {
@@ -847,12 +848,15 @@ def _prepare_bundle(
     statement_records = [
         {
             "id": statement.id,
-            "evidence_unit_ids": list(statement.evidence_unit_ids),
-            "missing_evidence_unit_ids": [
-                unit_id
-                for unit_id in statement.evidence_unit_ids
-                if unit_id not in selected_ids
-            ],
+            # Missing evidence is named by the unit runs that hold it (D-068).
+            "missing_evidence_runs": list(
+                dict.fromkeys(
+                    run_of_unit[unit_id]
+                    for unit_id in statement.evidence_unit_ids
+                    if unit_id not in selected_ids
+                )
+            ),
+            "evidence_count": len(statement.evidence_unit_ids),
             "origins": [_origin_to_dict(origin) for origin in statement.origins],
             "reason": "budget-evidence-omitted",
         }
@@ -1021,7 +1025,11 @@ def _drop_gap_runs(omitted: list[Finding]) -> list[dict[str, Any]]:
     return runs
 
 
-def _drop_unit_runs(result: Extraction, selected: set[int]) -> list[dict[str, Any]]:
+def _drop_unit_runs(
+    result: Extraction,
+    selected: set[int],
+    run_of_unit: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
     """Group omitted units into maximal runs in canonical unit order.
 
     Canonical order is the extraction's unit position, never ``Unit.id`` or a
@@ -1036,6 +1044,10 @@ def _drop_unit_runs(result: Extraction, selected: set[int]) -> list[dict[str, An
         if not current:
             return
         ids = "\n".join(unit.id for unit in current).encode("utf-8")
+        digest = hashlib.sha256(ids).hexdigest()
+        if run_of_unit is not None:
+            for unit in current:
+                run_of_unit[unit.id] = digest
         runs.append(
             {
                 "source": current[0].origin.source,
