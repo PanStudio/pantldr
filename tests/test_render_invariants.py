@@ -495,11 +495,11 @@ def test_budget_selection_uses_logarithmically_many_full_serializations(monkeypa
 
 def test_omitted_units_are_contiguous_runs_in_canonical_order_per_source():
     units = [
-        _unit(1, "a" * 4000, salience=0.0, source="a.md"),
-        _unit(2, "b" * 4000, salience=0.0, source="a.md"),
+        _unit(1, "a" * 8000, salience=0.0, source="a.md"),
+        _unit(2, "b" * 8000, salience=0.0, source="a.md"),
         _unit(3, "kept fact", salience=1.0, source="a.md"),
-        _unit(4, "c" * 4000, salience=0.0, source="a.md"),
-        _unit(5, "d" * 4000, salience=0.0, source="b.md"),
+        _unit(4, "c" * 8000, salience=0.0, source="a.md"),
+        _unit(5, "d" * 8000, salience=0.0, source="b.md"),
     ]
     result = Extraction(source="collection", kind="collection", units=units)
 
@@ -519,3 +519,19 @@ def test_omitted_units_are_contiguous_runs_in_canonical_order_per_source():
         assert run["last_ref"] == group[-1].origin.ref
         ids = "\n".join(unit.id for unit in group).encode("utf-8")
         assert run["sha256"] == hashlib.sha256(ids).hexdigest()
+
+
+def test_budgeted_json_is_compact_and_unbudgeted_json_keeps_its_indent():
+    result = Extraction(
+        source="c.md", kind="markdown", units=[_unit(1, "one fact", source="c.md")]
+    )
+
+    unbudgeted = render(result, output="json")
+    budgeted = render(result, output="json", budget=65536)
+
+    assert unbudgeted.startswith('{\n  "schema": 3')
+    assert budgeted.startswith('{"schema":3,')
+    assert budgeted.count("\n") == 1 and budgeted.endswith("}\n")
+    assert json.loads(budgeted)["manifest"]["selection"]["used"] == len(
+        budgeted.encode("utf-8")
+    )

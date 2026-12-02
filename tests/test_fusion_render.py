@@ -321,7 +321,9 @@ def test_budget_drop_keeps_mandatory_claim_and_orphan_but_drops_edge_atomically(
         }
     ]
     assert selection["used"] == len(
-        json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+        json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode(
+            "utf-8"
+        )
     ) + 1
 
 

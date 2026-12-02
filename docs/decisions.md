@@ -12,6 +12,20 @@ that names the entry it replaces.
 
 ## 2026-12-01 · Omission records that fit long documents
 
+### D-061 · Budgeted JSON uses compact separators
+
+**Decided.** When a budget is set, `json` output is serialized with
+`separators=(",", ":")` and no indentation, followed by the final newline.
+Unbudgeted JSON keeps its requested indent. JSONL was already one compact record
+per line.
+
+**Why.** Under a hard byte ceiling, indentation is whitespace that displaces
+evidence. On the 237 KB `fleet-dispatch.md` guide it moved the minimum valid
+output from 75795 to 45184 bytes after D-060.
+
+**Rejected.** Compacting unbudgeted JSON too: it changes the human-facing
+default for no budget gain.
+
 ### D-060 · Omitted units are reported as contiguous runs (supersedes D-015's unit inventory)
 
 **Decided.** This supersedes the unit half of D-015's omission inventory; the

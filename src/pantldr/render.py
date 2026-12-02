@@ -76,7 +76,7 @@ class RenderOptions:
     output: str
     cite: bool
     color: bool
-    indent: int
+    indent: int | None
     extension_capabilities: dict[str, object] | None = None
     extension_renderer: dict[str, object] | None = None
 
@@ -142,7 +142,7 @@ def render(
     budget: int | None = None,
     cite: bool = True,
     color: bool = False,
-    indent: int = 2,
+    indent: int | None = 2,
     registry: object | None = None,
 ) -> str:
     """Render ``result`` with a complete-output portable-token ceiling.
@@ -182,6 +182,10 @@ def render(
         builder = _extension_builder(spec, resolved)
         canonical_output = spec.name
         renderer_manifest = spec.as_manifest()
+    # Budgeted JSON is compact: indentation is whitespace the ceiling would
+    # otherwise pay for (D-060).  Unbudgeted JSON keeps the requested indent.
+    if canonical_output == "json" and budget is not None:
+        indent = None
     options = RenderOptions(
         canonical_output,
         cite,
@@ -976,6 +980,7 @@ def _build_json(bundle: Bundle, options: _RenderOptions) -> str:
         json.dumps(
             _json_payload(bundle),
             indent=options.indent,
+            separators=(",", ":") if options.indent is None else None,
             ensure_ascii=False,
             default=str,
         )
