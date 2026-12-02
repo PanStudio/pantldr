@@ -213,7 +213,7 @@ def test_json_and_jsonl_keep_structured_claims_and_typed_absences():
         "ref": "source",
     }
     assert payload["relations"][0]["kind"] == "corresponds"
-    assert payload["manifest"]["versions"]["representation"] == 2
+    assert payload["manifest"]["versions"]["representation"] == 3
 
     records = [json.loads(line) for line in render(result, output="jsonl").splitlines()]
     assert records[0]["schema"] == 3

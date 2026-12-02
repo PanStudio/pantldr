@@ -15,7 +15,7 @@ before 0.2.0 record development checkpoints.
   complete list (D-067), and budgeted JSON is compact (D-061). A larger budget recovers
   everything omitted.
 - Markdown: a link lives on its host unit's `meta.references` instead of a reference unit
-  (D-062); sections no longer emit containment `describes` relations (D-065); headings rank
+  (D-062), so `manifest.versions.representation` is 3; sections no longer emit containment `describes` relations (D-065); headings rank
   below body text (D-063); a bare token is a file reference only when it contains `/` or
   has a known extension, so dotted keys are not files (D-064).
 - A budget too small for any output answers with its exact minimum much faster.

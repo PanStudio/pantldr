@@ -12,6 +12,15 @@ that names the entry it replaces.
 
 ## 2026-12-01 · 0.4.0 review fixes
 
+### D-072 · Representation version 3
+
+**Decided** (maintainer). `manifest.versions.representation` is 3. D-062 moved Markdown and
+text links out of the unit stream onto their host unit's `meta.references`, which changes
+what a unit list means; a reader keyed on the representation version must see that.
+
+**Rejected.** Keeping 2 because the selection schema already moved to 3: the two versions
+name different contracts and move independently.
+
 ### D-071 · Budgeted output carries no timing values
 
 **Decided** (maintainer). Under `--budget`, the manifest omits `timings` (top-level and
