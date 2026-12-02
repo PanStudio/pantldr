@@ -15,8 +15,8 @@ before 0.2.0 record development checkpoints.
   complete list (D-067), and budgeted JSON is compact (D-061). A larger budget recovers
   everything omitted.
 - Markdown: a link lives on its host unit's `meta.references` instead of a reference unit
-  (D-062), so `manifest.versions.representation` is 3; sections no longer emit containment `describes` relations (D-065); headings rank
-  below body text (D-063); a bare token is a file reference only when it contains `/` or
+  (D-062), so `manifest.versions.representation` is 3 (D-072); sections no longer emit
+  containment `describes` relations (D-065); headings rank below body text (D-063); a bare token is a file reference only when it contains `/` or
   has a known extension, so dotted keys are not files (D-064).
 - A budget too small for any output answers with its exact minimum much faster.
 - The Agent Skill starts at a 16384-byte budget sized to a host's tool-result limit, says
@@ -25,13 +25,24 @@ before 0.2.0 record development checkpoints.
   a project-scope install from a local checkout and every approval it needs.
 - MCP argument errors name the expected fields, and budget errors and the ANSI selection
   line say bytes instead of portable tokens.
-- Measured as JSON evidence on PanCode v0.9.6's `docs/guide` (0.3.0 → 0.4.0):
-  `fleet-dispatch.md` needs at least 345660 → 1810 bytes and at 65536 keeps 60 of 400
-  units; the whole folder needs 7632862 → 41896 bytes and at 65536 keeps 34 of 3740 units
-  and 2 of 2442 gaps, with every omission addressed. Neither fitted 65536 in 0.3.0.
+- Output no longer depends on the working directory: gap order, run digests and the
+  candidates digest are stable across cwds, and no output names an absolute cwd or home
+  path. Budgeted output carries no timing values, so it is byte-identical across runs and
+  a retry at the reported minimum always succeeds (D-071).
+- Under a budget, human shapes (`md`, `ansi`, `html`, `pdf`) are best-effort: output is
+  always valid and in budget and the reported minimum retries clean, but need not be the
+  least possible. `json` and `jsonl` stay exact (D-073, superseding D-029's guarantee for
+  human shapes).
+- Measured as JSON evidence on PanCode v0.9.6's `docs/guide` (34 Markdown files), 0.3.0 →
+  0.4.0. `fleet-dispatch.md`: minimum 345660 → 1728 bytes; at 65536 it did not fit → keeps
+  60 of 400 units (no gaps or relations). The whole folder: minimum 7632871 → 38973 bytes;
+  at 65536 it did not fit → keeps 34 of 3740 units, 7 of 2442 gaps and 0 of 392
+  relations, with every omission addressed. Budgeted `md` on the folder at 65536 takes
+  5 s (was about 15 minutes); `html` refuses in 65 s (minimum 105578) and renders at that
+  minimum in 52 s.
 - Fitting a 64 KB budget is a CLI claim. Through the Agent Plugin the Skill keeps `json`
   at about a third of the host's tool-result limit (21 KB at PanCode's 65536), so the whole
-  guide folder, at about 40 KB minimum, does not fit that way; ask per file instead.
+  guide folder, at about 39 KB minimum, does not fit that way; ask per file instead.
 
 ## 0.3.0 — AutoTLDR becomes PanTLDR — tagged on GitHub, not published to PyPI
 
