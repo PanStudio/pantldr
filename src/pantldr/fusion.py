@@ -2159,12 +2159,21 @@ def _path_targets(source: str, target: str) -> tuple[str, tuple[str, ...], str |
     if source_path is None or not target_path or "://" in target_path:
         return target_path, (), None
     if os.path.isabs(target_path):
-        normalized = os.path.abspath(os.path.normpath(target_path))
+        identity = os.path.abspath(os.path.normpath(target_path))
+        normalized = posixpath.normpath(target_path.replace(os.sep, "/"))
     else:
-        normalized = os.path.abspath(
+        identity = os.path.abspath(
             os.path.normpath(os.path.join(os.path.dirname(source_path), target_path))
         )
-    return normalized, ("path:" + normalized,), os.path.basename(target_path)
+        # The reported target is relative to the input root, like the logical
+        # source it is resolved against, never to the process cwd.
+        normalized = posixpath.normpath(
+            posixpath.join(
+                posixpath.dirname(source.replace(os.sep, "/")),
+                target_path.replace(os.sep, "/"),
+            )
+        )
+    return normalized, ("path:" + identity,), os.path.basename(target_path)
 
 
 def _relative_import_targets(source: str, target: str) -> tuple[str, tuple[str, ...]]:
@@ -2379,6 +2388,9 @@ def _unresolved_key(item: UnresolvedReference) -> tuple[Any, ...]:
         item.origin.ref,
         item.reference_id,
         item.ref_kind,
+        # Links hosted on one unit share reference_id (D-062); the raw target
+        # breaks the tie without depending on the process cwd.
+        item.raw_target,
         item.normalized_target,
         item.reason,
     )
