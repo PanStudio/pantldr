@@ -10,6 +10,18 @@ that names the entry it replaces.
 
 ---
 
+## 2026-12-01 · Maintainer decisions on relations and gaps
+
+### D-065 · Markdown and text emit no section-containment relations
+
+**Decided.** The Markdown/text extractor no longer emits a `describes` relation
+from a heading to each unit under it. Every unit's `structure` already names
+its section path, so the relation repeated it at budget cost. Other relation
+kinds, including fusion's `references`, are unchanged. Maintainer decision.
+
+**Rejected.** Keeping the relation and leaving it out only under a budget. The
+relation would still say nothing that `structure` does not already say.
+
 ## 2026-12-01 · Evidence quality on long Markdown
 
 ### D-064 · A bare path-shaped token must look like a file

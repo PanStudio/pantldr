@@ -91,3 +91,10 @@ def test_real_file_names_still_count_as_references(tmp_path):
         "src/kernels/solve.cu",
         "docs/odd.mode",
     ]
+
+
+def test_markdown_emits_no_section_containment_relations(tmp_path):
+    result = extract(_doc(tmp_path))
+    assert not [r for r in result.relations if r.evidence == "section containment"]
+    body = next(u for u in result.units if u.content.startswith("A run"))
+    assert body.structure == ("Guide", "Terms")

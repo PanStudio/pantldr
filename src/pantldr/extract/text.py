@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ..unit import Extraction, Modality, Origin, Relation, RelationKind, Role, Unit
+from ..unit import Extraction, Modality, Origin, Role, Unit
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
 _FENCE = re.compile(r"^\s*(```|~~~)(.*)$")
@@ -93,7 +93,6 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
 
     result = Extraction(source=source, kind=kind)
     heading_stack: list[tuple[int, str]] = []
-    section_unit_by_path: dict[tuple[str, ...], str] = {}
 
     for block in _blocks(lines, is_markdown, line_offsets, len(text)):
         structure = tuple(title for _, title in heading_stack)
@@ -124,7 +123,6 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
                 },
             )
             result.units.append(unit)
-            section_unit_by_path[structure] = unit.id
             continue
 
         if block.kind == "code":
@@ -170,17 +168,9 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
 
         if references := _references(body):
             unit.meta["references"] = references
+        # No section-containment relation: ``structure`` already names the
+        # section of every unit (D-065).
         result.units.append(unit)
-
-        if parent := section_unit_by_path.get(structure):
-            result.relations.append(
-                Relation(
-                    src=parent,
-                    dst=unit.id,
-                    kind=RelationKind.DESCRIBES,
-                    evidence="section containment",
-                )
-            )
 
 
     if is_markdown and not any(u.meta.get("heading_level") for u in result.units):
