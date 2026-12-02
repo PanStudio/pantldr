@@ -166,7 +166,12 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
                 meta=_prose_cues(body),
             )
 
-        if references := _references(body):
+        # Outbound references (fusion signal 1) stay on the unit whose text
+        # contains them, so each link is grounded at its exact block (D-062).
+        if references := [
+            {"target": target, "label": label or None, "ref_kind": kind}
+            for target, label, kind in reference_specs(body)
+        ]:
             unit.meta["references"] = references
         # No section-containment relation: ``structure`` already names the
         # section of every unit (D-065).
@@ -419,21 +424,6 @@ def _prose_cues(body: str) -> dict[str, bool]:
         "procedure_cue": stripped[:2] in {"1.", "1)"}
         or stripped.startswith(("- ", "* ")),
     }
-
-
-def _references(body: str) -> list[dict[str, str | None]]:
-    """Outbound references: fusion signal 1, exact and free.
-
-    A markdown link, a bare URL, or a path-shaped token naming another file is
-    the strongest and cheapest evidence that two things in a folder belong
-    together.  They stay on the unit whose text contains them: its origin is
-    the exact block the link sits in, so the link is grounded there, and fusion
-    resolves it against the other files it saw without re-parsing anything.
-    """
-    return [
-        {"target": target, "label": label or None, "ref_kind": kind}
-        for target, label, kind in reference_specs(body)
-    ]
 
 
 def reference_specs(body: str) -> list[tuple[str, str, str]]:

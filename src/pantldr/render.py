@@ -877,12 +877,13 @@ def _prepare_bundle(
             for unit_id in statement.evidence_unit_ids
         )
     ]
+    relation_runs = _drop_relation_runs(relation_records)
     if records or relation_records or statement_records or gap_records:
         import json
 
         digest_input: dict[str, Any] = {
             "units": records,
-            "relations": _drop_relation_runs(relation_records),
+            "relations": relation_runs,
             "statements": statement_records,
         }
         if gap_records:
@@ -923,11 +924,10 @@ def _prepare_bundle(
             "unit_run_digest": UNIT_RUN_DIGEST,
             "gap_runs": gap_records,
             "gap_run_digest": GAP_RUN_DIGEST,
-            "relation_runs": _drop_relation_runs(relation_records),
+            "relation_runs": relation_runs,
             "relation_run_digest": RELATION_RUN_DIGEST,
             "statement_origin_digest": STATEMENT_ORIGIN_DIGEST,
             "reported_statements": statement_records,
-            "unlisted_statements": 0,
         },
     }
     return bundle
@@ -1103,7 +1103,7 @@ def _drop_unit_runs(
                 "first_ref": current[0].origin.ref,
                 "last_ref": current[-1].origin.ref,
                 "count": len(current),
-                "sha256": hashlib.sha256(ids).hexdigest(),
+                "sha256": digest,
             }
         )
         current.clear()
@@ -1147,8 +1147,6 @@ def _human_drop_record(
         if kind in {"unit-run", "gap-run"}:
             for key in ("source", "first_ref", "last_ref"):
                 displayed.pop(key, None)
-        elif kind == "statement":
-            displayed.pop("origins", None)
     payload = json.dumps(
         displayed,
         ensure_ascii=True,
@@ -1419,7 +1417,6 @@ def _gap_totals_text(selection: dict[str, Any]) -> str:
 def _origins_digest(origins: "tuple[Origin, ...] | list[Origin]") -> str:
     """SHA-256 over a claim's canonical origins list (D-070)."""
 
-    import hashlib
     import json
 
     payload = json.dumps(
@@ -1440,10 +1437,8 @@ def _drop_record_origins(kind: str, record: dict[str, Any]) -> list[Origin]:
         values = [
             {"source": source, "ref": ref} for ref in dict.fromkeys(refs)
         ]
-    elif kind == "statement":
-        raw = record.get("origins")
-        values = list(raw) if isinstance(raw, list) else []
     else:
+        # Statement records carry an origins digest, not origins (D-070).
         values = []
     return [origin for value in values if (origin := _origin_from_record(value))]
 
@@ -1475,15 +1470,13 @@ def _source_map_entries(
     for kind, records in (
         ("unit-run", dropped["unit_runs"]),
         ("gap-run", dropped["gap_runs"]),
-        ("statement", dropped["reported_statements"]),
     ):
         for record in records:
-            record_id = record.get("id" if kind == "statement" else "sha256")
+            record_id = record.get("sha256")
             origins = tuple(_drop_record_origins(kind, record))
             if not isinstance(record_id, str) or not origins:
                 continue
-            key = f"statement-{record_id}" if kind == "statement" else f"run-{record_id}"
-            entries.append((key, origins))
+            entries.append((f"run-{record_id}", origins))
     return entries
 
 
@@ -1884,7 +1877,6 @@ def _build_html(bundle: Bundle, options: _RenderOptions) -> str:
         for kind, records in (
             ("unit-run", dropped["unit_runs"]),
             ("gap-run", dropped["gap_runs"]),
-            ("statement", dropped["reported_statements"]),
         ):
             for record in records:
                 reference_origins.extend(_drop_record_origins(kind, record))
