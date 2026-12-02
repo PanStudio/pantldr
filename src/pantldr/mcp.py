@@ -973,9 +973,25 @@ def _require_keys(
     missing = required - value.keys()
     extra = value.keys() - allowed
     if missing:
-        raise _InvalidParams(f"missing required field: {sorted(missing)[0]}")
+        raise _InvalidParams(
+            f"missing required field: {sorted(missing)[0]}; "
+            f"expected fields: {', '.join(sorted(allowed))}"
+        )
     if extra:
-        raise _InvalidParams(f"unexpected field: {sorted(extra)[0]}")
+        unexpected = sorted(extra)[0]
+        hint = next(
+            (
+                name
+                for name in sorted(allowed)
+                if name.lower().rstrip("s") == str(unexpected).lower().rstrip("s")
+            ),
+            None,
+        )
+        suggestion = f" (did you mean {hint}?)" if hint else ""
+        raise _InvalidParams(
+            f"unexpected field: {unexpected}{suggestion}; "
+            f"expected fields: {', '.join(sorted(allowed))}"
+        )
 
 
 def _success(request_id: Any, result: dict[str, Any]) -> dict[str, Any]:
