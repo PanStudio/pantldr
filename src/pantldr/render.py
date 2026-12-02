@@ -49,10 +49,9 @@ class BudgetTooSmall(ValueError):
         self.required = required
         self.output = output
         self.counter = counter
-        unit = "portable tokens" if counter == COUNTER_NAME else "bytes"
         super().__init__(
-            f"budget {limit} is too small for {output}; the minimum valid "
-            f"addressable output needs {required} {unit} ({counter})"
+            f"budget {limit} bytes is too small for {output}; the minimum valid "
+            f"addressable output needs {required} bytes ({counter})"
         )
 
 
