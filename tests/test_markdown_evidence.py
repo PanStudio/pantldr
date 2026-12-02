@@ -59,3 +59,35 @@ def test_body_text_outranks_headings(tmp_path):
     assert max(body) < min(headings)
     deep = next(u for u in result.units if u.content.startswith("Second"))
     assert deep.structure == ("Guide", "More", "Deep")
+
+
+def test_dotted_keys_are_not_file_references(tmp_path):
+    path = tmp_path / "config.md"
+    path.write_text(
+        "Set safety.limits and context.memory; `fleet.permissions.mode` flips "
+        "when run.settled fires, e.g. via Config.load.\n\n"
+        "```yaml\nsafety.limits: 3\n```\n",
+        encoding="utf-8",
+    )
+    specs = [s for u in extract(path).units for s in u.meta.get("references", [])]
+    assert specs == []
+
+
+def test_real_file_names_still_count_as_references(tmp_path):
+    path = tmp_path / "files.md"
+    path.write_text(
+        "Run install.ps1, edit settings.yaml and `SETTINGS.YML`, then read "
+        "../architecture/board-views.md and src/app/main.ts and src/kernels/solve.cu.\n\n"
+        "See [the key](docs/odd.mode) too.\n",
+        encoding="utf-8",
+    )
+    targets = [s["target"] for u in extract(path).units for s in u.meta.get("references", [])]
+    assert targets == [
+        "install.ps1",
+        "settings.yaml",
+        "SETTINGS.YML",
+        "../architecture/board-views.md",
+        "src/app/main.ts",
+        "src/kernels/solve.cu",
+        "docs/odd.mode",
+    ]

@@ -26,6 +26,35 @@ _PATH_REF = re.compile(
     r"(?<![\w/])((?:\.{1,2}/)?[\w.\-]+(?:/[\w.\-]+)*"
     r"\.[A-Za-z][A-Za-z0-9]{0,7})(?![\w/])"
 )
+# A bare token is a file reference only when its extension names a file type.
+# Dotted configuration keys and qualified names (``safety.limits``,
+# ``fleet.permissions.mode``, ``run.settled``) share the path shape but are
+# not files (D-064).  Explicit Markdown link targets are not filtered.
+# Extensions that are also common key segments (``map``, ``key``, ``out``,
+# ``app``) are left out on purpose: a false reference is worse than a miss.
+_FILE_EXTENSIONS = frozenset(
+    """
+    md markdown mdx rst txt adoc asciidoc tex bib html htm xhtml css scss
+    sass less xml xsd xsl svg json jsonc json5 jsonl ndjson geojson yaml yml
+    toml ini cfg conf env properties lock csv tsv xlsx xlsm xls ods parquet
+    arrow feather avro orc h5 hdf5 nc zarr fits npy npz pkl pickle db sqlite
+    sqlite3 sql pdf docx doc pptx ppt odt odp rtf epub png jpg jpeg gif webp
+    bmp tiff ico mp3 mp4 wav webm mov py pyi pyw pyx ipynb js mjs cjs jsx ts
+    tsx mts cts go rs c h cc cpp cxx hpp hh hxx java kt kts scala groovy
+    gradle rb php pl pm lua jl swift mm cs dart zig nim exs erl
+    hs sh bash zsh fish ksh ps1 psm1 psd1 bat cmd exe dll so dylib
+    wasm lnk dmg msi deb rpm apk zip tar gz tgz bz2 xz zst 7z rar
+    whl egg jar war log patch diff proto graphql gql vue svelte astro mk
+    cmake dockerfile tf hcl nix plist service desktop pem crt
+    """.split()
+)
+
+
+def _is_file_token(token: str) -> bool:
+    # A directory separator is path evidence on its own (``src/kernels/solve.cu``).
+    if "/" in token:
+        return True
+    return token.rsplit(".", 1)[-1].casefold() in _FILE_EXTENSIONS
 
 _DEFINITION = re.compile(r"^\s*(?:[-*]\s+)?\*\*([^*]+)\*\*\s*[:—-]\s+\S")
 _CAVEAT_CUE = re.compile(
@@ -452,6 +481,8 @@ def reference_specs(body: str) -> list[tuple[str, str, str]]:
     for m in _PATH_REF.finditer(body):
         start, end = m.span(1)
         if any(start < occupied_end and occupied_start < end for occupied_start, occupied_end in occupied):
+            continue
+        if not _is_file_token(m.group(1)):
             continue
         add(m.group(1), "", "path")
 

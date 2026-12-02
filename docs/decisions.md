@@ -12,6 +12,28 @@ that names the entry it replaces.
 
 ## 2026-12-01 · Evidence quality on long Markdown
 
+### D-064 · A bare path-shaped token must look like a file
+
+**Decided.** In `reference_specs`, which is shared by the Markdown/text,
+notebook and LaTeX extractors, a bare path-shaped token becomes a reference only
+when it contains a `/` or ends in a known file extension (`_FILE_EXTENSIONS` in
+`extract/text.py`, matched case-insensitively). Explicit Markdown link targets
+and URLs are not filtered.
+
+**Why.** Dotted configuration keys and qualified names such as `safety.limits`,
+`fleet.permissions.mode` and `run.settled` have the same shape as file names.
+Fusion reported each of them as an unresolved local-path reference. On the
+PanCode guide folder, 985 of 3427 gaps were such false references. The token
+rule's own comment already says a false reference is worse than a missed one.
+The Stage 4 dispositions and the gap and relation wire are unchanged; only the
+lexical input is more precise.
+
+**Rejected.** Requiring a slash for every bare token, because it loses real
+files like `install.ps1` and `settings.yaml`. A denylist of key-like segments,
+because it never ends. Bare extensions that are also common key segments, such
+as `app`, `map`, `key` and `out`, are deliberately not listed, so a bare
+`PanCode.app` is now a miss.
+
 ### D-063 · Markdown headings rank below the body text they title
 
 **Decided.** Markdown heading units keep their content, origin and level, but
