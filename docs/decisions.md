@@ -12,9 +12,20 @@ that names the entry it replaces.
 
 ## 2026-12-01 · Maintainer decisions on relations and gaps
 
+### D-067 · Budgeted output digests fusion candidates
+
+**Decided.** Maintainer decision. Under a budget, `manifest.fusion.candidates`
+is replaced by `{counts: {signal: n}, sha256, digest}`. `sha256` is computed
+over the complete candidate mapping as canonical compact JSON
+(`sha256-canonical-json-candidates-v1`). Unbudgeted output keeps the complete
+list, and a rerun without a budget recovers it.
+
+**Why.** On the PanCode guide folder the candidate list was about 262 KB of
+diagnostics. Every accepted candidate is already a relation in the output.
+
 ### D-066 · Gaps join the budget, addressed by runs when omitted
 
-**Decided.** Maintainer decision. When a budget cannot carry every gap, the gaps
+**Decided.** Maintainer decision on gap runs and totals. When a budget cannot carry every gap, the gaps
 that fit are shown in full and the rest are omitted. Omitted gaps are reported
 in `selection.dropped.gap_runs` as contiguous runs in canonical gap order, each
 run within one source and one kind: `{source, kind, first_ref, last_ref, count,
@@ -23,7 +34,9 @@ sha256}`. The digest is SHA-256 over the newline-joined finding IDs
 the omitted count, and `selection.gap_totals` gives per-kind totals in every
 output shape, so absence is still reported when the bodies are omitted.
 Selection shows every gap when that fits. Otherwise it chooses units with every
-gap run-addressed, then shows the longest canonical gap prefix that still fits.
+gap run-addressed, then shows the longest canonical gap prefix that still fits;
+this units-first ordering is an implementation choice, not part of the
+maintainer decision.
 `manifest.fusion.unresolved_references` keeps copies only for shown gaps and
 records `unresolved_references_omitted`. Gap runs enter the drop-set digest only
 when present, so digests are unchanged when every gap fits. No compatibility

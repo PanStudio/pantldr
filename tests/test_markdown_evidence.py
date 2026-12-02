@@ -153,3 +153,19 @@ def test_omitted_gaps_are_runs_and_totals_always_show(tmp_path):
         assert len(text.encode()) <= budget
         if shape in ("md", "ansi"):
             assert "gap" in text.lower() and "totals" in text.lower()
+
+
+def test_budgeted_output_digests_fusion_candidates(tmp_path):
+    import hashlib
+    import json
+    from pantldr.render import render
+
+    _doc(tmp_path)
+    extraction = pantldr.summarize(tmp_path, output="json").extraction
+    full = json.loads(render(extraction, output="json"))["manifest"]["fusion"]["candidates"]
+    assert any(full.values())
+    budgeted = json.loads(render(extraction, output="json", budget=10**7))
+    record = budgeted["manifest"]["fusion"]["candidates"]
+    canonical = json.dumps(full, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    assert record["sha256"] == hashlib.sha256(canonical.encode()).hexdigest()
+    assert record["counts"] == {k: len(v) for k, v in sorted(full.items())}

@@ -824,6 +824,8 @@ def _prepare_bundle(
     gap_records = _drop_gap_runs(omitted_gaps)
     if omitted_gaps:
         _prune_fusion_gap_copies(bundle)
+    if requested is not None:
+        _digest_fusion_candidates(bundle)
     selected_ids = {unit.id for unit in bundle.units}
     records = _drop_unit_runs(result, selected)
     dropped_unit_count = sum(record["count"] for record in records)
@@ -915,6 +917,38 @@ def _prepare_bundle(
     return bundle
 
 
+def _digest_fusion_candidates(bundle: Bundle) -> None:
+    """Under a budget, replace fusion candidates by counts and a digest (D-067).
+
+    The digest is SHA-256 over the complete candidate mapping serialized as
+    canonical compact JSON (sorted keys, UTF-8).  Unbudgeted output keeps the
+    complete list.
+    """
+
+    import json
+
+    fusion = bundle.manifest.get("fusion")
+    if not isinstance(fusion, dict):
+        return
+    candidates = fusion.get("candidates")
+    if not isinstance(candidates, dict):
+        return
+    canonical = json.dumps(
+        candidates, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    bundle.manifest["fusion"] = {
+        **fusion,
+        "candidates": {
+            "counts": {
+                str(signal): len(items) if isinstance(items, list) else 0
+                for signal, items in sorted(candidates.items())
+            },
+            "sha256": hashlib.sha256(canonical).hexdigest(),
+            "digest": "sha256-canonical-json-candidates-v1",
+        },
+    }
+
+
 def _prune_fusion_gap_copies(bundle: Bundle) -> None:
     """Keep the manifest's unresolved-reference copies only for shown gaps.
 
@@ -929,7 +963,7 @@ def _prune_fusion_gap_copies(bundle: Bundle) -> None:
     entries = fusion.get("unresolved_references")
     if not isinstance(entries, list):
         return
-    shown: dict[tuple[str, str], list[str]] = {}
+    shown: dict[tuple[str | None, str | None], list[str]] = {}
     for finding in bundle.gaps:
         if finding.kind is GapKind.UNRESOLVED_REFERENCE:
             shown.setdefault((finding.origin.source, finding.origin.ref), []).append(
@@ -944,7 +978,7 @@ def _prune_fusion_gap_copies(bundle: Bundle) -> None:
             else (None, None)
         )
         target = entry.get("raw_target") if isinstance(entry, dict) else None
-        contents = shown.get(key, ())  # type: ignore[call-overload]
+        contents = shown.get(key, []) if None not in key else []
         if isinstance(target, str) and any(f'"{target}"' in text for text in contents):
             kept.append(entry)
     bundle.manifest["fusion"] = {

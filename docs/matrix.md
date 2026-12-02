@@ -305,7 +305,7 @@ deterministic linked `pdf`, `json`, and `jsonl`. The remaining shapes are roadma
 | Flag | Effect |
 | --- | --- |
 | `--ask "<question>"` | Task-conditions the selection. The pack answers *this*, not everything |
-| `--budget N` | Hard complete-output `utf8-byte-v1` ceiling. Addresses every dropped unit through a contiguous run (D-060), every dropped gap through a per-source, per-kind run with per-kind gap totals always shown (D-066), and inventories every dropped relation |
+| `--budget N` | Hard complete-output `utf8-byte-v1` ceiling. Addresses every dropped unit through a contiguous run (D-060), every dropped gap through a per-source, per-kind run with per-kind gap totals always shown (D-066), digests fusion candidates as counts plus SHA-256 (D-067), and inventories every dropped relation |
 | `--brief` / `--depth 1..5` | One paragraph through exhaustive |
 | `--dimensions memory,reasoning,examples` | Which slices to emit |
 | `--cite` / `--no-cite` | Span citations on every claim, on by default |
