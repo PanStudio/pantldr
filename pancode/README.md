@@ -28,6 +28,44 @@ pancode hub install <checkout>/pancode --user
 
 Installing launches nothing.
 
+### Project scope, from a local checkout
+
+To use a development checkout in one project instead of the PyPI release:
+
+```bash
+pancode hub install <checkout>/pancode --project   # into <project>/.pancode/plugins
+```
+
+Then override the Agent Plugin's server in the project's `.pancode/mcp.yaml`,
+under the same id so it replaces the plugin's `uvx` launch, pointing at the
+checkout's own entry point:
+
+```yaml
+version: 1
+servers:
+  - id: pantldr
+    command: <checkout>/.venv/bin/pantldr-mcp
+    args: [--root, /path/to/root, --refuse-hidden-sources]
+    timeoutMs: 600000
+    toolActionClasses:
+      pantldr_summarize: read
+```
+
+In the session, run `/reload hub` and `/reload mcp`, then the two approvals
+below; both can be given in-session with `/mcp trust pantldr`. An absolute
+`command` inside the project is bound into the trust digest, so reinstalling
+the checkout's `.venv` makes the trust stale until you approve it again.
+
+A project install needs these approvals, in order:
+
+1. The hub install itself, which writes into the project's `.pancode/`.
+2. Launch trust for the project declaration (`/mcp trust pantldr`). Changing
+   its command, args, environment, timeout or action classes needs it again.
+3. The tool-surface approval, separate from launch trust. Until it is given,
+   the tool is listed but every call is refused.
+4. Only for prose mode in a fleet worker: the network grant
+   (`pancode mcp trust pantldr --network`). Evidence mode needs none.
+
 ## Approve it
 
 PanCode asks for two approvals before the model can call the tool:
