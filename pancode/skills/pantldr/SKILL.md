@@ -35,14 +35,13 @@ choices instead:
 - `budget`: always set it. It is a count of UTF-8 bytes, not model tokens: an
   exact ceiling over the whole rendered output, citations and omission records
   included. Start at `16384`.
-- Fit the host's tool-result limit (PanCode's default is 65536 bytes). A
-  `json` result carries the output twice, as text and as structured content,
-  so keep `budget` at or below a third of that limit; `md` at or below half.
-  When the result reports omissions you need, double the budget up to that
-  ceiling; beyond it, narrow `sources` instead of raising it further.
+- Keep `budget` at or below the host's MCP result cap (16384 bytes in
+  PanCode). When the result reports omissions you need, double the budget
+  up to that ceiling; beyond it, narrow `sources` instead of raising it further.
 - A folder of long documents (a few megabytes) will not fit that ceiling
   whole. Ask for evidence per file, one call per document, and combine the
-  results yourself.
+  results yourself. For a large file, accept the reported omissions, or
+  read the part you need with your own tools.
 - `detail` changes only what `md` and `ansi` show; `json` always carries the
   whole budgeted selection. `"brief"` shows the 6 most salient units and 8
   source rows, `"standard"` 24 of each, `"deep"` every selected unit and

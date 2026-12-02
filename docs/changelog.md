@@ -44,8 +44,9 @@ before 0.2.0 record development checkpoints.
   bytes between runs. Budgeted `md` on the folder at 65536 takes 5 s (was about 15
   minutes); `html` refuses in 65 s (minimum 105578) and renders at that minimum in 52 s.
 - Fitting a 64 KB budget is a CLI claim. Through the Agent Plugin the Skill keeps `json`
-  at about a third of the host's tool-result limit (21 KB at PanCode's 65536), so the whole
-  guide folder, at about 39 KB minimum, does not fit that way; ask per file instead.
+  at or below the host's MCP result cap (16384 bytes in PanCode), so the whole guide folder,
+  at about 39 KB minimum, does not fit that way; ask per file, and for a large file
+  accept the reported omissions, or read the part you need with your own tools.
 
 ## 0.3.0 — AutoTLDR becomes PanTLDR — tagged on GitHub, not published to PyPI
 
