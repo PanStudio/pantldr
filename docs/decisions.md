@@ -10,6 +10,24 @@ that names the entry it replaces.
 
 ---
 
+## 2026-12-01 · 0.4.0 review fixes
+
+### D-071 · Budgeted output carries no timing values
+
+**Decided** (maintainer). Under `--budget`, the manifest omits `timings` (top-level and
+fused `per_source`), and `selection.available` is measured on that same timing-free
+projection. Unbudgeted output keeps the timings.
+
+**Why.** About 70 wall-clock floats moved the output by a few bytes between identical runs,
+so a retry at the reported minimum could exit 5 and ask for more. D-015 promises an exact,
+retryable minimum; that holds only if the byte count is a function of the input.
+
+**Rejected.** Rounding or fixed-width timings: still non-deterministic content in an output
+that is otherwise byte-identical across runs and working directories.
+
+**Revisit** if a consumer needs timings under a budget; a separate channel (stderr, a log)
+keeps them out of the counted bytes.
+
 ## 2026-12-01 · Maintainer decisions on relations and gaps
 
 ### D-070 · Dropped claim records digest their origins

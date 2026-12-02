@@ -229,6 +229,14 @@ def _render_budgeted(
     if budget is not None and budget <= 0:
         raise ValueError("budget must be a positive integer")
     _validate_result(result)
+    if budget is not None and "timings" in result.meta:
+        # Wall-clock timings would move the byte count, and with it ``used``,
+        # ``available`` and the retryable minimum, between identical runs
+        # (D-071).  Budgeted output omits them; unbudgeted output keeps them.
+        import copy
+
+        result = copy.copy(result)
+        result.meta = {k: v for k, v in result.meta.items() if k != "timings"}
     try:
         return _select_units(
             result, output=output, budget=budget, options=options,
