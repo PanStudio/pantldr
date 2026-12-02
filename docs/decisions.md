@@ -75,6 +75,9 @@ run is enough to address them.
 that contain its omitted evidence, in evidence order, plus `evidence_count`.
 The claim's origins stay in the record.
 
+> **Superseded in part (2026-12-01).** D-070 replaces the claim's origins with
+> `origin_count` and `origins_sha256`; they no longer stay in the record.
+
 **Why.** Collection claims cite thousands of units, and on the PanCode guide
 folder three records took about 190 KB. Each omitted unit is already addressed
 by its run.
@@ -117,6 +120,9 @@ ordinary budget. The manifest's duplicate gap copies alone were about 904 KB.
 candidate diagnostics (about 262 KB), summary-claim omission records with full
 evidence-ID lists (about 190 KB) and concrete relation records (about 52 KB).
 Relation and statement reporting await a maintainer decision.
+
+> **Resolved (2026-12-01).** D-067, D-068, D-069 and D-070 settled these. On 0.4.0
+> with D-071 the guide folder's `json` minimum is 39589 bytes, not 538234.
 
 ### D-065 · Markdown and text emit no section-containment relations
 
@@ -228,6 +234,10 @@ the run's full unit IDs joined by `\n` (`unit_run_digest:
 "sha256-newline-joined-unit-ids-v1"`). Every omitted unit stays addressable
 through its run, and anything omitted is recovered by rerunning with a larger
 budget. Omitted relations and statements keep their concrete records.
+
+> **Superseded in part (2026-12-01).** Omitted relations are index runs (D-069), and a
+> dropped statement names its evidence by unit runs (D-068) and its origins by count and
+> digest (D-070); neither keeps its concrete record.
 
 This is a wire change: the JSON/JSONL schema becomes `3`, `dropped.reported`
 and `dropped.unlisted` are replaced by `dropped.unit_runs` and
@@ -1386,6 +1396,11 @@ never as a replacement for the inventory. If even an empty selected set plus
 all mandatory findings and omission records does not fit, the command emits no
 stdout, exits `5`, and reports the exact retryable minimum.
 
+> **Superseded in part (2026-12-01).** The concrete inventory is gone: omitted units are
+> runs (D-060), gaps are runs (D-066), relations are index runs (D-069), and dropped
+> claims carry evidence runs and an origins digest (D-068, D-070). The budget, the exit
+> `5` contract and the exact retryable minimum stand.
+
 `Unit.tokens` remains the dependency-free `char4-floor-v1` diagnostic estimate;
 it is not used to prove renderer compliance. There is no model-independent
 meaning for “exact LLM tokens” without naming a tokenizer, and importing a
@@ -1397,6 +1412,10 @@ hash-only or count-only drop reports; shortened identifiers; and silently
 emitting a structurally invalid envelope when the requested budget is too
 small. A future explicit tokenizer mode may add a separately named counter, but
 must count the complete serialized payload and preserve this failure behavior.
+
+> **Superseded in part (2026-12-01).** The rejection of hash-only drop reports is
+> reversed: D-060, D-066, D-069 and D-070 address omissions by counts and SHA-256
+> digests, each recoverable by rerunning with a larger budget.
 
 ### D-014 · Semantic identities are full, origin-complete 128-bit digests
 

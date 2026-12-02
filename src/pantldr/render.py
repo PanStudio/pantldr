@@ -154,7 +154,7 @@ def render(
     A unit is atomic; it is never sliced merely to make a limit.  The induced
     relation graph contains no dangling endpoints.  Every omitted unit is
     addressed by a contiguous run in canonical unit order (D-060), and every
-    omitted relation is concretely identified inside the ceiling; if that mandatory
+    omitted relation by a source-order index run (D-069), inside the ceiling; if that mandatory
     envelope cannot fit, :class:`BudgetTooSmall` is raised.
     """
 
