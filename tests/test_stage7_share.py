@@ -559,9 +559,8 @@ def test_pdf_budget_is_complete_exact_and_never_truncates() -> None:
     with pymupdf.open(stream=minimum, filetype="pdf") as document:
         minimum_text = "".join(page.get_text().replace("\n", "") for page in document)
     assert "drop-v2/unit-run" in minimum_text
-    assert "drop-v2/relation" in minimum_text
+    assert "drop-v2/relation-run" in minimum_text
     assert "drop-v2/statement" in minimum_text
-    assert all(unit.id in minimum_text for unit in result.units)
     bundle = render_module._prepare_bundle(
         result,
         set(),
@@ -589,7 +588,7 @@ def test_pdf_budget_is_complete_exact_and_never_truncates() -> None:
         ids = "\n".join(unit.id for unit in covered).encode("utf-8")
         assert hashlib.sha256(ids).hexdigest() == run["sha256"]
     for kind, records in (
-        ("relation", dropped["reported_relations"]),
+        ("relation-run", dropped["relation_runs"]),
         ("statement", dropped["reported_statements"]),
     ):
         for record in records:

@@ -205,16 +205,17 @@ def test_every_dropped_unit_and_relation_has_a_concrete_identity_record():
             "sha256": hashlib.sha256(omitted.id.encode()).hexdigest(),
         }
     ]
-    assert dropped["relation_count"] == len(dropped["reported_relations"]) == 1
-    assert dropped["unlisted_relations"] == 0
-    assert dropped["reported_relations"] == [
-        {
-            "index": 0,
-            "src": kept.id,
-            "dst": omitted.id,
-            "kind": "describes",
-            "reason": "budget",
-        }
+    assert dropped["relation_count"] == 1
+    assert dropped["relation_runs"] == [
+        _relation_run(
+            {
+                "index": 0,
+                "src": kept.id,
+                "dst": omitted.id,
+                "kind": "describes",
+                "reason": "budget",
+            }
+        )
     ]
 
 
@@ -266,7 +267,7 @@ def test_human_drop_wire_carries_complete_safe_canonical_records(shape):
     prefix = "- drop-v2/" if shape == "ansi" else "  - `drop-v2/"
     records: dict[str, list[dict]] = {
         "unit-run": [],
-        "relation": [],
+        "relation-run": [],
         "statement": [],
     }
     raw_record_lines = []
@@ -306,13 +307,15 @@ def test_human_drop_wire_carries_complete_safe_canonical_records(shape):
             },
         ],
         "relations": [
-            {
-                "index": 0,
-                "src": kept.id,
-                "dst": spanned.id,
-                "kind": "derives-from",
-                "reason": "budget",
-            }
+            _relation_run(
+                {
+                    "index": 0,
+                    "src": kept.id,
+                    "dst": spanned.id,
+                    "kind": "derives-from",
+                    "reason": "budget",
+                }
+            )
         ],
         "statements": [
             {
@@ -334,7 +337,7 @@ def test_human_drop_wire_carries_complete_safe_canonical_records(shape):
     }
     observed = {
         "units": records["unit-run"],
-        "relations": records["relation"],
+        "relations": records["relation-run"],
         "statements": records["statement"],
     }
 
@@ -579,3 +582,20 @@ def test_too_small_minimum_is_exact_without_a_fixed_point_per_prefix(
     # One render per prefix plus a few fixed points; the old slow path ran a
     # full retry fixed point for every prefix (about 4n renders).
     assert len(calls) <= len(units) + 12
+
+
+def _relation_run(*records):
+    """One D-069 relation run over contiguous omitted relation records."""
+    import hashlib as _h
+    import json as _j
+
+    joined = "\n".join(
+        _j.dumps(r, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        for r in records
+    )
+    return {
+        "first_index": records[0]["index"],
+        "last_index": records[-1]["index"],
+        "count": len(records),
+        "sha256": _h.sha256(joined.encode()).hexdigest(),
+    }

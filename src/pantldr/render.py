@@ -29,6 +29,7 @@ EXTENSION_RENDER_ENVELOPE_SCHEMA = "pantldr-extension-render-envelope-v1"
 HUMAN_DROP_RECORD_WIRE = "drop-v2"
 UNIT_RUN_DIGEST = "sha256-newline-joined-unit-ids-v1"
 GAP_RUN_DIGEST = "sha256-newline-joined-gap-ids-v1"
+RELATION_RUN_DIGEST = "sha256-newline-joined-canonical-relation-records-v1"
 
 _Rendered = str | bytes
 _BudgetBuilder = Callable[[Bundle, "RenderOptions"], _Rendered]
@@ -871,7 +872,7 @@ def _prepare_bundle(
 
         digest_input: dict[str, Any] = {
             "units": records,
-            "relations": relation_records,
+            "relations": _drop_relation_runs(relation_records),
             "statements": statement_records,
         }
         if gap_records:
@@ -912,8 +913,8 @@ def _prepare_bundle(
             "unit_run_digest": UNIT_RUN_DIGEST,
             "gap_runs": gap_records,
             "gap_run_digest": GAP_RUN_DIGEST,
-            "reported_relations": relation_records,
-            "unlisted_relations": 0,
+            "relation_runs": _drop_relation_runs(relation_records),
+            "relation_run_digest": RELATION_RUN_DIGEST,
             "reported_statements": statement_records,
             "unlisted_statements": 0,
         },
@@ -990,6 +991,43 @@ def _prune_fusion_gap_copies(bundle: Bundle) -> None:
         "unresolved_references": kept,
         "unresolved_references_omitted": len(entries) - len(kept),
     }
+
+
+def _drop_relation_runs(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group omitted relations into runs of contiguous source-order index (D-069).
+
+    The digest is SHA-256 over the run's relation records, each serialized as
+    canonical compact JSON and joined by newlines.
+    """
+
+    import json
+
+    runs: list[dict[str, Any]] = []
+    current: list[dict[str, Any]] = []
+
+    def close() -> None:
+        if not current:
+            return
+        joined = "\n".join(
+            json.dumps(r, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            for r in current
+        ).encode("utf-8")
+        runs.append(
+            {
+                "first_index": current[0]["index"],
+                "last_index": current[-1]["index"],
+                "count": len(current),
+                "sha256": hashlib.sha256(joined).hexdigest(),
+            }
+        )
+        current.clear()
+
+    for record in records:
+        if current and record["index"] != current[-1]["index"] + 1:
+            close()
+        current.append(record)
+    close()
+    return runs
 
 
 def _drop_gap_runs(omitted: list[Finding]) -> list[dict[str, Any]]:
@@ -1887,7 +1925,7 @@ def _build_html(bundle: Bundle, options: _RenderOptions) -> str:
     drop_groups = (
         ("unit-run", dropped["unit_runs"]),
         ("gap-run", dropped["gap_runs"]),
-        ("relation", dropped["reported_relations"]),
+        ("relation-run", dropped["relation_runs"]),
         ("statement", dropped["reported_statements"]),
     )
     if any(records for _kind, records in drop_groups):
@@ -2271,9 +2309,9 @@ def _build_ansi(bundle: Bundle, options: _RenderOptions) -> str:
             lines.append(
                 f"- {_human_drop_record('gap-run', item, cite=options.cite)}"
             )
-        for relation in dropped["reported_relations"]:
+        for relation in dropped["relation_runs"]:
             lines.append(
-                f"- {_human_drop_record('relation', relation, cite=options.cite)}"
+                f"- {_human_drop_record('relation-run', relation, cite=options.cite)}"
             )
         for statement in dropped["reported_statements"]:
             lines.append(
@@ -2316,8 +2354,8 @@ def _markdown_selection(
         for item in dropped["gap_runs"]:
             record = _human_drop_record("gap-run", item, cite=cite)
             lines.append(f"  - {_markdown_code_span(record)}")
-        for relation in dropped["reported_relations"]:
-            record = _human_drop_record("relation", relation, cite=cite)
+        for relation in dropped["relation_runs"]:
+            record = _human_drop_record("relation-run", relation, cite=cite)
             lines.append(f"  - {_markdown_code_span(record)}")
         for statement in dropped["reported_statements"]:
             record = _human_drop_record("statement", statement, cite=cite)

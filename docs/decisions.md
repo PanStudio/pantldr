@@ -12,6 +12,20 @@ that names the entry it replaces.
 
 ## 2026-12-01 · Maintainer decisions on relations and gaps
 
+### D-069 · Omitted relations are index runs
+
+**Decided.** Maintainer decision. `selection.dropped.reported_relations` and
+`unlisted_relations` are replaced by `relation_runs`. Each run covers omitted
+relations with contiguous source-order indexes and records `{first_index,
+last_index, count, sha256}`, where `sha256` is over the run's relation records
+(`{index, src, dst, kind, reason}` as canonical compact JSON, newline-joined;
+`relation_run_digest = sha256-newline-joined-canonical-relation-records-v1`).
+The human wire kind is `relation-run`. The drop-set digest covers the runs, as
+it does for unit runs. An unbudgeted rerun recovers every relation.
+
+**Why.** There were 392 concrete records on the PanCode guide folder, and a
+run is enough to address them.
+
 ### D-068 · Statement omission records name missing evidence by unit runs
 
 **Decided.** Maintainer decision. A statement's omission record replaces
