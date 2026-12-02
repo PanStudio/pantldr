@@ -535,3 +535,43 @@ def test_budgeted_json_is_compact_and_unbudgeted_json_keeps_its_indent():
     assert json.loads(budgeted)["manifest"]["selection"]["used"] == len(
         budgeted.encode("utf-8")
     )
+
+
+@pytest.mark.parametrize("shape", ["ansi", "md", "html"])
+def test_too_small_minimum_is_exact_without_a_fixed_point_per_prefix(
+    shape, monkeypatch
+):
+    units = [
+        _unit(index + 1, f"fact {index} " + "w" * (40 + 37 * index), salience=index / 30)
+        for index in range(30)
+    ]
+    result = Extraction(source="source.md", kind="markdown", units=units)
+    options = render_module.RenderOptions(shape, True, False, 2)
+    builder = render_module._BUILDERS[shape]
+    _, _ = render_module._settle_available(result, set(range(30)), options, builder)
+    available, _ = render_module._settle_available(
+        result, set(range(30)), options, builder
+    )
+    ranked = render_module._ranked_unit_indexes(result)
+    brute = min(
+        render_module._retryable_required(
+            result, set(ranked[:size]), options, builder, available
+        )
+        for size in range(len(ranked) + 1)
+    )
+
+    calls = []
+    original = render_module._settle_used
+
+    def counting(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(render_module, "_settle_used", counting)
+    with pytest.raises(render_module.BudgetTooSmall) as raised:
+        render(result, output=shape, budget=10)
+
+    assert raised.value.required == brute
+    # One render per prefix plus a few fixed points; the old slow path ran a
+    # full retry fixed point for every prefix (about 4n renders).
+    assert len(calls) <= len(units) + 12

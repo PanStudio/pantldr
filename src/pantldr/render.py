@@ -14,6 +14,7 @@ verifiable.  ``Unit.tokens`` remains a cheap diagnostic estimate only.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -249,6 +250,10 @@ def _render_budgeted(
     if exhaustive_prefixes:
         best: tuple[int, _Rendered] | None = None
         selected: set[int] = set()
+        # When nothing fits, every prefix's retry minimum exceeds ``budget``,
+        # and a payload never shrinks as ``requested`` gains digits, so the
+        # size measured at ``requested=budget`` is a lower bound on it.
+        lower_bounds: list[tuple[int, int]] = []
         for prefix_size in range(len(ranked_indexes)):
             if prefix_size:
                 selected.add(ranked_indexes[prefix_size - 1])
@@ -260,16 +265,25 @@ def _render_budgeted(
                 requested=budget,
                 available=available,
             )
-            if _payload_size(candidate) <= budget:
+            size = _payload_size(candidate)
+            lower_bounds.append((size, prefix_size))
+            if size <= budget:
                 best = (prefix_size, candidate)
         if best is not None:
             return best[1]
-        required = min(
-            _retryable_required(
+        lower_bounds.append((_payload_size(complete_text), len(ranked_indexes)))
+        # Exact minima in lower-bound order; stop once no remaining bound can
+        # beat the best exact minimum.  This reports the same minimum as
+        # checking every prefix, with a handful of fixed points instead of n.
+        required: int | None = None
+        for bound, size in sorted(lower_bounds):
+            if required is not None and bound >= required:
+                break
+            exact = _retryable_required(
                 result, set(ranked_indexes[:size]), options, builder, available,
             )
-            for size in range(len(ranked_indexes) + 1)
-        )
+            required = exact if required is None else min(required, exact)
+        assert required is not None
         counter = "binary-byte-v1" if output == "pdf" else COUNTER_NAME
         raise BudgetTooSmall(budget, required, output, counter)
 
@@ -2108,6 +2122,7 @@ _BIDI_CONTROLS = frozenset(
 )
 
 
+@functools.lru_cache(maxsize=65536)
 def _ansi_safe(value: str) -> str:
     """Render untrusted terminal controls visibly instead of executing them."""
 
@@ -2173,6 +2188,7 @@ def _origin_target(origin: Origin) -> str:
     return f"{safe_source}#{quote(origin.ref, safe='/:!')}"
 
 
+@functools.lru_cache(maxsize=65536)
 def _markdown_code_span(value: str) -> str:
     """Return one inert CommonMark code span for untrusted inline text."""
 
@@ -2200,6 +2216,7 @@ def _markdown_code_span(value: str) -> str:
 _MARKDOWN_INLINE_ESCAPES = frozenset(r"\\`*_[]<>&|~^{}")
 
 
+@functools.lru_cache(maxsize=65536)
 def _markdown_text(value: str, *, inline: bool = False) -> str:
     """Escape untrusted prose without escaping renderer-owned Markdown.
 
