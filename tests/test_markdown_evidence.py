@@ -1,0 +1,51 @@
+"""Long-Markdown evidence quality (D-062, D-063)."""
+
+from __future__ import annotations
+
+import pantldr
+from pantldr.extract.text import extract
+from pantldr.render import _ranked_unit_indexes
+from pantldr.unit import Modality
+
+
+def _doc(tmp_path):
+    (tmp_path / "b.md").write_text("# B\n\nThe target document body.\n", encoding="utf-8")
+    a = tmp_path / "a.md"
+    a.write_text(
+        "# Guide\n\n## Terms\n\n"
+        "A run is one attempt; see [B](b.md) and [B again](b.md) and [ext](https://example.org/x).\n\n"
+        "## More\n\n### Deep\n\nSecond paragraph of real substance.\n",
+        encoding="utf-8",
+    )
+    return a
+
+
+def test_links_ride_on_their_grounded_host_unit(tmp_path):
+    path = _doc(tmp_path)
+    text = path.read_text(encoding="utf-8")
+    units = extract(path).units
+    assert not [u for u in units if u.modality is Modality.REFERENCE]
+    (host,) = [u for u in units if u.meta.get("references")]
+    assert [(s["target"], s["ref_kind"]) for s in host.meta["references"]] == [
+        ("b.md", "path"),
+        ("https://example.org/x", "url"),
+    ]
+    lo, hi = host.origin.char_span
+    assert "[B](b.md)" in text[lo:hi]
+
+
+def test_cross_file_link_is_still_a_relation_from_the_host(tmp_path):
+    _doc(tmp_path)
+    extraction = pantldr.summarize(tmp_path, output="json").extraction
+    by_id = {u.id: u for u in extraction.units}
+    linked = [
+        r
+        for r in extraction.relations
+        if r.src in by_id
+        and r.dst in by_id
+        and by_id[r.src].source.endswith("a.md")
+        and by_id[r.dst].source.endswith("b.md")
+    ]
+    assert linked, "a.md -> b.md link must remain a relation"
+    assert all("b.md" in by_id[r.src].content for r in linked)
+

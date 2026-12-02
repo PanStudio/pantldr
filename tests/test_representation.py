@@ -64,7 +64,7 @@ class TestMarkdown:
         assert [u.content for u in headings] == ["Real"]
 
     def test_finds_outbound_references(self, md_file):
-        targets = {u.meta["target"] for u in result_units(md_file, Modality.REFERENCE)}
+        targets = {spec["target"] for spec in hosted_references(md_file)}
         # Fusion signal 1: a link, a bare path, and a URL.
         assert "results.csv" in targets
         assert "bench/measure.py" in targets
@@ -77,10 +77,7 @@ class TestMarkdown:
             encoding="utf-8",
         )
 
-        targets = {
-            unit.meta["target"]
-            for unit in result_units(path, Modality.REFERENCE)
-        }
+        targets = {spec["target"] for spec in hosted_references(path)}
 
         assert targets == {"limits.toml"}
 
@@ -91,9 +88,9 @@ class TestMarkdown:
             encoding="utf-8",
         )
 
-        references = result_units(path, Modality.REFERENCE)
+        references = hosted_references(path)
 
-        assert [(unit.meta["ref_kind"], unit.meta["target"]) for unit in references] == [
+        assert [(spec["ref_kind"], spec["target"]) for spec in references] == [
             ("url", "https://doi.org/10.5555/example.external")
         ]
 
@@ -329,3 +326,11 @@ class TestOneRepresentation:
 
 def result_units(path, modality):
     return [u for u in extract(path).units if u.modality is modality]
+
+
+def hosted_references(path):
+    """Links ride on the unit whose text contains them (D-062)."""
+
+    units = extract(path).units
+    assert not [u for u in units if u.modality is Modality.REFERENCE]
+    return [spec for u in units for spec in u.meta.get("references", [])]

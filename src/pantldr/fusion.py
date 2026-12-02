@@ -1055,13 +1055,7 @@ def _literal_matches(
     traces: list[MatchTrace] = []
 
     for record in records:
-        references = sorted(
-            (unit for unit in record.extraction.units if unit.modality is Modality.REFERENCE),
-            key=lambda unit: (unit.origin.ref, unit.id),
-        )
-        for reference in references:
-            raw_target = reference.meta.get("target", reference.content)
-            ref_kind = str(reference.meta.get("ref_kind") or "unknown").casefold()
+        for reference, raw_target, ref_kind in _outbound_references(record.extraction):
             if not isinstance(raw_target, str) or not raw_target.strip():
                 traces.append(_reference_trace(reference, "rejected", "empty-target"))
                 continue
@@ -2215,6 +2209,35 @@ def _canonical_doi(value: str) -> str | None:
 
 def _looks_like_doi(value: str) -> bool:
     return _canonical_doi(value) is not None
+
+
+def _outbound_references(extraction: Extraction) -> list[tuple[Unit, object, str]]:
+    """Return (grounding unit, raw target, ref kind) for every outbound link.
+
+    Container extractors still emit REFERENCE units; Markdown and plain text
+    record links on the unit whose text contains them (D-062), so that unit
+    is the grounded source end of any relation the link resolves to.
+    """
+
+    items: list[tuple[tuple[str, str, int], Unit, object, str]] = []
+    for unit in extraction.units:
+        if unit.modality is Modality.REFERENCE:
+            raw_target = unit.meta.get("target", unit.content)
+            ref_kind = str(unit.meta.get("ref_kind") or "unknown").casefold()
+            items.append(((unit.origin.ref, unit.id, 0), unit, raw_target, ref_kind))
+            continue
+        hosted = unit.meta.get("references")
+        if not isinstance(hosted, list):
+            continue
+        for position, spec in enumerate(hosted):
+            if not isinstance(spec, dict):
+                continue
+            ref_kind = str(spec.get("ref_kind") or "unknown").casefold()
+            items.append(
+                ((unit.origin.ref, unit.id, position), unit, spec.get("target"), ref_kind)
+            )
+    items.sort(key=lambda item: item[0])
+    return [(unit, raw_target, ref_kind) for _key, unit, raw_target, ref_kind in items]
 
 
 def _candidate(

@@ -2,8 +2,10 @@
 
 Tier 0: the structure is already in the file, so nothing here needs a model. The
 heading hierarchy gives ``structure``, line ranges give verifiable origins, and
-outbound links and file paths become REFERENCE units, which is fusion signal 1
-and the cheapest way to discover that two files in a folder are related.
+outbound links and file paths are recorded on the unit whose text contains them
+(``meta["references"]``, D-062).  Fusion resolves them from there, which is
+signal 1 and the cheapest way to discover that two files in a folder are
+related, without one thin unit per link.
 """
 
 from __future__ import annotations
@@ -133,6 +135,8 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
                 meta=_prose_cues(body),
             )
 
+        if references := _references(body):
+            unit.meta["references"] = references
         result.units.append(unit)
 
         if parent := section_unit_by_path.get(structure):
@@ -145,9 +149,6 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
                 )
             )
 
-        result.units.extend(
-            _references(source, body, block, line_offsets, structure)
-        )
 
     if is_markdown and not any(u.meta.get("heading_level") for u in result.units):
         result.gaps.append("no headings: the document carries no explicit structure")
@@ -397,40 +398,19 @@ def _prose_cues(body: str) -> dict[str, bool]:
     }
 
 
-def _references(
-    source: str,
-    body: str,
-    block: _Block,
-    offsets: list[int],
-    structure: tuple[str, ...],
-) -> list[Unit]:
+def _references(body: str) -> list[dict[str, str | None]]:
     """Outbound references: fusion signal 1, exact and free.
 
     A markdown link, a bare URL, or a path-shaped token naming another file is
     the strongest and cheapest evidence that two things in a folder belong
-    together. These are emitted as units so fusion can resolve them against the
-    other files it saw, without re-parsing anything.
+    together.  They stay on the unit whose text contains them: its origin is
+    the exact block the link sits in, so the link is grounded there, and fusion
+    resolves it against the other files it saw without re-parsing anything.
     """
-    units: list[Unit] = []
-    for target, label, kind in reference_specs(body):
-        units.append(
-            Unit(
-                source=source,
-                modality=Modality.REFERENCE,
-                content=target,
-                origin=Origin(
-                    source,
-                    _ref(block.start, block.end),
-                    _span(offsets, block.start, block.end),
-                ),
-                role=Role.UNKNOWN,
-                structure=structure,
-                salience=0.3,
-                meta={"target": target, "label": label or None, "ref_kind": kind},
-            )
-        )
-
-    return units
+    return [
+        {"target": target, "label": label or None, "ref_kind": kind}
+        for target, label, kind in reference_specs(body)
+    ]
 
 
 def reference_specs(body: str) -> list[tuple[str, str, str]]:

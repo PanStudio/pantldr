@@ -10,6 +10,34 @@ that names the entry it replaces.
 
 ---
 
+## 2026-12-01 · Evidence quality on long Markdown
+
+### D-062 · Markdown and text links live on the unit that contains them
+
+**Decided.** The Markdown/text extractor no longer emits one `reference`-modality
+unit per link. Each outbound link, bare URL or path-shaped token is recorded on
+the prose or code unit whose text contains it, as
+`meta.references = [{target, label, ref_kind}]`, using the same lexical rules
+(`reference_specs`). Fusion's literal reference signal reads both REFERENCE
+units, which container extractors such as HTML, LaTeX, RST, PDF, notebooks and
+code still emit, and these hosted references. The host unit is the grounded
+source end of any `references` relation or unresolved-reference gap. The Stage 4
+dispositions are unchanged.
+
+**Why.** A reference unit's content was only the target (`commands-and-modes.md`)
+and its origin was the whole surrounding block, which the host unit already
+addresses. In `glossary.md`, 272 of 449 units were such units. They competed for
+budget and omission records without adding meaning, while the host text already
+shows the link and its label. Nothing becomes ungrounded: each link's origin is
+its host's exact block.
+
+**Rejected.** Keeping REFERENCE units but hiding them from the selection, because
+they would still be units with nothing behind them and would still cost identity
+and omission space. One REFERENCE unit per block, because it keeps a second unit
+that has the same origin as the first.
+
+---
+
 ## 2026-12-01 · Omission records that fit long documents
 
 ### D-061 · Budgeted JSON uses compact separators

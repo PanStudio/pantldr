@@ -184,7 +184,7 @@ def render(
         canonical_output = spec.name
         renderer_manifest = spec.as_manifest()
     # Budgeted JSON is compact: indentation is whitespace the ceiling would
-    # otherwise pay for (D-060).  Unbudgeted JSON keeps the requested indent.
+    # otherwise pay for (D-061).  Unbudgeted JSON keeps the requested indent.
     if canonical_output == "json" and budget is not None:
         indent = None
     options = RenderOptions(
@@ -641,7 +641,7 @@ def to_markdown(
 def to_json(
     result: Extraction,
     *,
-    indent: int = 2,
+    indent: int | None = 2,
     budget: int | None = None,
 ) -> str:
     # Origins are structural data, not presentation chrome, so machine shapes
