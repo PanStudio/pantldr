@@ -3,7 +3,34 @@
 Commands, configuration, and output schemas may evolve during 0.x development. Entries
 before 0.2.0 record development checkpoints.
 
-## 0.3.0 — AutoTLDR becomes PanTLDR — unreleased
+## 0.4.0 — omission records that fit long documents — unreleased
+
+- Breaking: budgeted output uses selection schema 3 and the `drop-v2` human wire; nothing
+  reads schema 2. Omitted units are addressed as contiguous unit runs (D-060), gaps join
+  the budget and the rest are addressed as per-source, per-kind gap runs with per-kind
+  totals always shown (D-066), and omitted relations become source-order index runs
+  (D-069). A dropped claim names its missing evidence by unit-run digests (D-068) and
+  keeps `origin_count` plus `origins_sha256` instead of its origins (D-070). Under a budget
+  `manifest.fusion.candidates` is replaced by per-signal counts and a SHA-256 of the
+  complete list (D-067), and budgeted JSON is compact (D-061). A larger budget recovers
+  everything omitted.
+- Markdown: a link lives on its host unit's `meta.references` instead of a reference unit
+  (D-062); sections no longer emit containment `describes` relations (D-065); headings rank
+  below body text (D-063); a bare token is a file reference only when it contains `/` or
+  has a known extension, so dotted keys are not files (D-064).
+- A budget too small for any output answers with its exact minimum much faster.
+- The Agent Skill starts at a 16384-byte budget sized to a host's tool-result limit, says
+  the budget is bytes, explains what `brief`, `standard` and `deep` present, and tells a
+  worker without the tool to say so and read the files itself. The plugin README documents
+  a project-scope install from a local checkout and every approval it needs.
+- MCP argument errors name the expected fields, and budget errors and the ANSI selection
+  line say bytes instead of portable tokens.
+- Measured as JSON evidence on PanCode v0.9.6's `docs/guide` (0.3.0 → 0.4.0):
+  `fleet-dispatch.md` needs at least 345660 → 1810 bytes and at 65536 keeps 60 of 400
+  units; the whole folder needs 7632862 → 41896 bytes and at 65536 keeps 34 of 3740 units
+  and 2 of 2442 gaps, with every omission addressed. Neither fitted 65536 in 0.3.0.
+
+## 0.3.0 — AutoTLDR becomes PanTLDR — 2026-12-01
 
 - Breaking: the product is PanTLDR (D-058). Install `pantldr`; the commands are `pantldr`
   and `pantldr-mcp`, the import package `pantldr`, and `pantldr[...]` the extras. Releases
