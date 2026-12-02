@@ -18,8 +18,8 @@ pantldr paper.pdf results.parquet analysis.ipynb --detail deep
 pantldr ./handoff --out html --budget 262144 -o brief.html
 ```
 
-**PanTLDR publishes to PyPI as `pantldr` from 0.3.0;** releases through 0.2.2
-are on PyPI as [`autotldr`](https://pypi.org/project/autotldr/). The CLI, configuration, and
+**0.4.0 is the first release on PyPI as `pantldr`;** 0.3.0 was tagged on GitHub but
+never published, and releases through 0.2.2 are on PyPI as [`autotldr`](https://pypi.org/project/autotldr/). The CLI, configuration, and
 output schemas may evolve during 0.x development. [Release notes](docs/changelog.md) · [Try it](docs/try-it.md)
 
 ## Why PanTLDR

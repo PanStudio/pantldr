@@ -29,8 +29,11 @@ before 0.2.0 record development checkpoints.
   `fleet-dispatch.md` needs at least 345660 → 1810 bytes and at 65536 keeps 60 of 400
   units; the whole folder needs 7632862 → 41896 bytes and at 65536 keeps 34 of 3740 units
   and 2 of 2442 gaps, with every omission addressed. Neither fitted 65536 in 0.3.0.
+- Fitting a 64 KB budget is a CLI claim. Through the Agent Plugin the Skill keeps `json`
+  at about a third of the host's tool-result limit (21 KB at PanCode's 65536), so the whole
+  guide folder, at about 40 KB minimum, does not fit that way; ask per file instead.
 
-## 0.3.0 — AutoTLDR becomes PanTLDR — 2026-12-01
+## 0.3.0 — AutoTLDR becomes PanTLDR — tagged on GitHub, not published to PyPI
 
 - Breaking: the product is PanTLDR (D-058). Install `pantldr`; the commands are `pantldr`
   and `pantldr-mcp`, the import package `pantldr`, and `pantldr[...]` the extras. Releases
