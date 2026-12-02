@@ -40,8 +40,9 @@ choices instead:
   so keep `budget` at or below a third of that limit; `md` at or below half.
   When the result reports omissions you need, double the budget up to that
   ceiling; beyond it, narrow `sources` instead of raising it further.
-- A large folder (hundreds of files) will not fit that ceiling whole. Ask for
-  evidence per file, one call per document, and combine the results yourself.
+- A folder of long documents (a few megabytes) will not fit that ceiling
+  whole. Ask for evidence per file, one call per document, and combine the
+  results yourself.
 - `detail` changes only what `md` and `ansi` show; `json` always carries the
   whole budgeted selection. `"brief"` shows the 6 most salient units and 8
   source rows, `"standard"` 24 of each, `"deep"` every selected unit and

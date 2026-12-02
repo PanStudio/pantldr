@@ -59,10 +59,10 @@ the checkout's `.venv` makes the trust stale until you approve it again.
 
 A project install needs these approvals, in order:
 
-1. The hub install itself, which writes into the project's `.pancode/`. An
-   install into new project state also approves the package it wrote. If the
-   installed plugin still shows as untrusted, approve the project's plugin
-   state with `/trust` in the session (or `pancode config trust plugins`).
+1. The hub install itself, which writes into the project's `.pancode/` and,
+   in new project state, also approves the package it wrote. If the plugin
+   still shows as untrusted afterwards, approve the project's plugin state
+   with `/trust` in the session or `pancode config trust plugins` from a shell.
 2. Launch trust for the project declaration (`/mcp trust pantldr`). Changing
    its command, args, environment, timeout or action classes needs it again.
 3. The tool-surface approval (`/mcp trust pantldr --surface`), separate from
