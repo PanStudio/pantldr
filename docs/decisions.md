@@ -12,6 +12,28 @@ that names the entry it replaces.
 
 ## 2026-12-01 · 0.4.0 review fixes
 
+### D-073 · Human shapes are best-effort under a budget (supersedes D-029's guarantee for them)
+
+**Decided** (maintainer). Under `--budget`, `md`, `ansi`, `html` and `pdf` probe the D-029
+boundaries (empty, one unit, every claim-completion boundary, all) and bisect between
+them. Output is always valid and within budget, and a retry at the reported minimum
+always exits 0, but neither the selection nor the minimum need be the least possible.
+`json` and `jsonl` stay exact.
+
+**Why.** Human output size is not monotone in the prefix: selecting the sole member of a
+unit run removes that run's record, which can be larger than the unit (a 121-unit
+Markdown file shrinks by 94 bytes in `md` at prefix 120). Exactness therefore required
+probing every prefix, about 15 minutes for `md` on the PanCode guide folder (3740 units),
+past the plugin's 600 s MCP timeout. Measured after the change on that folder at 65536:
+`md` 5 s; `html` 65 s to refuse (minimum 105578), 52 s at that minimum.
+
+**Rejected.** Keeping the exhaustive pass, or measuring every prefix once: still minutes
+on html. A size model bounding run-record shrinkage: new design work for a guarantee
+human readers do not need.
+
+**Revisit** if a human-shape minimum is reported far above a fitting projection a user
+needed.
+
 ### D-072 · Representation version 3
 
 **Decided** (maintainer). `manifest.versions.representation` is 3. D-062 moved Markdown and
@@ -1399,7 +1421,8 @@ stdout, exits `5`, and reports the exact retryable minimum.
 > **Superseded in part (2026-12-01).** The concrete inventory is gone: omitted units are
 > runs (D-060), gaps are runs (D-066), relations are index runs (D-069), and dropped
 > claims carry evidence runs and an origins digest (D-068, D-070). The budget, the exit
-> `5` contract and the exact retryable minimum stand.
+> `5` contract and a retryable minimum stand; the minimum is exact for `json` and
+> `jsonl` and best-effort for human shapes (D-073).
 
 `Unit.tokens` remains the dependency-free `char4-floor-v1` diagnostic estimate;
 it is not used to prove renderer compliance. There is no model-independent

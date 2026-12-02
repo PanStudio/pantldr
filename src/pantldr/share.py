@@ -73,7 +73,6 @@ def render_pdf(
         budget=budget,
         options=options,
         builder=_build_pdf,
-        exhaustive_prefixes=True,
     )
     if not isinstance(payload, bytes):  # pragma: no cover - binary API boundary
         raise TypeError("PDF renderer returned text")

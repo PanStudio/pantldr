@@ -203,7 +203,6 @@ def render(
         budget=budget,
         options=options,
         builder=builder,
-        exhaustive_prefixes=canonical_output in {"ansi", "md", "html"},
     )
     if not isinstance(rendered, str):  # pragma: no cover - core text boundary
         raise TypeError(f"text renderer {canonical_output!r} returned bytes")
@@ -217,7 +216,6 @@ def _render_budgeted(
     budget: int | None,
     options: RenderOptions,
     builder: _BudgetBuilder,
-    exhaustive_prefixes: bool = False,
 ) -> _Rendered:
     """Apply the one canonical selection policy to text or binary builders.
 
@@ -240,7 +238,7 @@ def _render_budgeted(
     try:
         return _select_units(
             result, output=output, budget=budget, options=options,
-            builder=builder, exhaustive_prefixes=exhaustive_prefixes, gaps=None,
+            builder=builder, gaps=None,
         )[1]
     except BudgetTooSmall as with_all_gaps:
         if not result.gaps:
@@ -249,7 +247,7 @@ def _render_budgeted(
         try:
             selected, rendered, available = _select_units(
                 result, output=output, budget=budget, options=options,
-                builder=builder, exhaustive_prefixes=exhaustive_prefixes, gaps=0,
+                builder=builder, gaps=0,
             )
         except BudgetTooSmall as without_gaps:
             raise BudgetTooSmall(
@@ -281,7 +279,6 @@ def _select_units(
     budget: int | None,
     options: RenderOptions,
     builder: _BudgetBuilder,
-    exhaustive_prefixes: bool,
     gaps: int | None,
 ) -> tuple[set[int], _Rendered, int]:
     all_indexes = set(range(len(result.units)))
@@ -309,47 +306,11 @@ def _select_units(
         return all_indexes, complete_text, available
 
     ranked_indexes = _ranked_unit_indexes(result)
-    if exhaustive_prefixes:
-        best: tuple[int, _Rendered] | None = None
-        selected: set[int] = set()
-        # When nothing fits, every prefix's retry minimum exceeds ``budget``,
-        # and a payload never shrinks as ``requested`` gains digits, so the
-        # size measured at ``requested=budget`` is a lower bound on it.
-        lower_bounds: list[tuple[int, int]] = []
-        for prefix_size in range(len(ranked_indexes)):
-            if prefix_size:
-                selected.add(ranked_indexes[prefix_size - 1])
-            candidate = _settle_used(
-                result,
-                selected,
-                options,
-                builder,
-                requested=budget,
-                available=available,
-            gaps=gaps,
-            )
-            size = _payload_size(candidate)
-            lower_bounds.append((size, prefix_size))
-            if size <= budget:
-                best = (prefix_size, candidate)
-        if best is not None:
-            return set(ranked_indexes[: best[0]]), best[1], available
-        lower_bounds.append((_payload_size(complete_text), len(ranked_indexes)))
-        # Exact minima in lower-bound order; stop once no remaining bound can
-        # beat the best exact minimum.  This reports the same minimum as
-        # checking every prefix, with a handful of fixed points instead of n.
-        required: int | None = None
-        for bound, size in sorted(lower_bounds):
-            if required is not None and bound >= required:
-                break
-            exact = _retryable_required(
-                result, set(ranked_indexes[:size]), options, builder, available, gaps=gaps,
-            )
-            required = exact if required is None else min(required, exact)
-        assert required is not None
-        counter = "binary-byte-v1" if output == "pdf" else COUNTER_NAME
-        raise BudgetTooSmall(budget, required, output, counter)
-
+    # Human shapes are best-effort (D-073, superseding D-029's guarantee for
+    # them): probe empty, one unit, every claim-completion boundary and all,
+    # then bisect between them.  Output is always valid and in budget, and the
+    # reported minimum always retries clean; json/jsonl stay exact because
+    # their size is monotone in the prefix.
     empty_text = _settle_used(
         result,
         set(),
