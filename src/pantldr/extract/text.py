@@ -83,7 +83,11 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
                 line_offsets,
                 structure=structure,
                 role=Role.UNKNOWN,
-                salience=max(0.4, 1.0 - 0.1 * level),
+                # A heading is the structure path of the text under it, and
+                # every body unit already carries that path.  Ranking it below
+                # body text lets brief/standard and tight budgets show what
+                # the document says rather than its table of contents (D-063).
+                salience=max(0.3, 0.45 - 0.02 * level),
                 meta={
                     "heading": True,
                     "heading_level": level,

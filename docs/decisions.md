@@ -12,6 +12,28 @@ that names the entry it replaces.
 
 ## 2026-12-01 · Evidence quality on long Markdown
 
+### D-063 · Markdown headings rank below the body text they title
+
+**Decided.** Markdown heading units keep their content, origin and level, but
+their salience becomes `max(0.3, 0.45 - 0.02 * level)`, below prose (`0.5`) and
+code (`0.7`). Every body unit already carries its heading path in `structure`,
+and renderers show that path as the unit's label, so the outline stays visible
+without heading units outranking the text. This replaces the earlier
+`max(0.4, 1.0 - 0.1 * level)` heuristic, which was never a recorded decision.
+
+**Why.** Selection and the brief/standard presentation both rank by salience
+(D-015 for the budget prefix). With headings at 0.9-0.6, the brief view of a
+237 KB guide presented 6 bare headings and no body text, and under a budget
+headings displaced every paragraph.
+
+**Rejected.** Dropping heading units, because a section with no body would then
+have no addressable trace and section-containment relations would lose their
+source. A separate presentation-only ranking, because it would make the budget
+prefix and the human view disagree about what matters.
+
+**Revisit** if a source has headings that are themselves the content, such as a
+term list written as headings.
+
 ### D-062 · Markdown and text links live on the unit that contains them
 
 **Decided.** The Markdown/text extractor no longer emits one `reference`-modality

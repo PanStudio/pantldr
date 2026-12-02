@@ -49,3 +49,13 @@ def test_cross_file_link_is_still_a_relation_from_the_host(tmp_path):
     assert linked, "a.md -> b.md link must remain a relation"
     assert all("b.md" in by_id[r.src].content for r in linked)
 
+
+def test_body_text_outranks_headings(tmp_path):
+    path = _doc(tmp_path)
+    result = extract(path)
+    ranked = [result.units[i] for i in _ranked_unit_indexes(result)]
+    headings = [i for i, u in enumerate(ranked) if u.meta.get("heading")]
+    body = [i for i, u in enumerate(ranked) if not u.meta.get("heading")]
+    assert max(body) < min(headings)
+    deep = next(u for u in result.units if u.content.startswith("Second"))
+    assert deep.structure == ("Guide", "More", "Deep")
