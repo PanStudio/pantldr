@@ -10,6 +10,34 @@ that names the entry it replaces.
 
 ---
 
+## 2026-12-01 · Omission records that fit long documents
+
+### D-060 · Omitted units are reported as contiguous runs (supersedes D-015's unit inventory)
+
+**Decided.** This supersedes the unit half of D-015's omission inventory; the
+`utf8-byte-v1` counter, complete-output scope and exit-`5` minimum are unchanged.
+Omitted units are no longer listed one by one. They are listed as maximal
+contiguous runs in canonical unit order (extraction position, never `Unit.id`,
+D-026). A run never spans two sources and ends at any selected unit. Each run
+gives `source`, `first_ref`, `last_ref`, `count`, and `sha256`, the SHA-256 of
+the run's full unit IDs joined by `\n` (`unit_run_digest:
+"sha256-newline-joined-unit-ids-v1"`). Every omitted unit stays addressable
+through its run, and anything omitted is recovered by rerunning with a larger
+budget. Omitted relations and statements keep their concrete records.
+
+This is a wire change: the JSON/JSONL schema becomes `3`, `dropped.reported`
+and `dropped.unlisted` are replaced by `dropped.unit_runs` and
+`dropped.unit_run_digest`, and the human drop records become `drop-v2`
+(`drop-v2/unit-run`). There is no compatibility reader for the old shape.
+
+**Why.** Per-unit records made the minimum valid output roughly the size of the
+source: a 237 KB guide needed 224446 bytes of JSON before a single unit could be
+shown, so the documented 65536 starting budget failed on every long document.
+
+**Rejected.** Hash-only or count-only reports (they lose the address);
+abbreviated IDs (D-014); runs ordered by ID or snapshot path (D-026); a
+compatibility reader for schema 2.
+
 ## 2026-12-01 · PanTLDR in the PanStudio portfolio
 
 ### D-059 · In an agent host, the host's model writes the prose

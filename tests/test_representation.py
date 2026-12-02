@@ -314,7 +314,7 @@ class TestOneRepresentation:
             result = extract(path)
 
             payload = json.loads(to_json(result))
-            assert payload["schema"] == 2
+            assert payload["schema"] == 3
             assert len(payload["units"]) == len(result.units)
 
             lines = to_jsonl(result).strip().splitlines()

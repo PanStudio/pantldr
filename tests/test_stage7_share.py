@@ -251,8 +251,8 @@ def test_budgeted_no_cite_drop_origins_move_to_source_map(shape: str) -> None:
     )
 
     assert len(text.encode("utf-8")) == raised.value.required
-    assert "drop-v1/unit" in text
-    assert "drop-v1/statement" in text
+    assert "drop-v2/unit-run" in text
+    assert "drop-v2/statement" in text
     assert omitted.id in text
     assert f"statement-{statement.id}" in text
     origin = render_module._source_map_origin_label(omitted.origin)
@@ -394,31 +394,27 @@ def test_html_budget_counts_complete_utf8_and_keeps_full_drop_records() -> None:
     used = int(re.search(r'data-used="(\d+)"', text).group(1))
     records = []
     for match in re.finditer(
-        r'<div class="drop-record" data-drop-kind="(unit|relation|statement)">(.*?)</div>',
+        r'<div class="drop-record" data-drop-kind="(unit-run|relation|statement)">(.*?)</div>',
         text,
         re.DOTALL,
     ):
         visible = unescape(re.sub(r"<[^>]+>", "", match.group(2)))
         visible = visible.replace("\n", "").strip()
-        prefix = f"drop-v1/{match.group(1)} "
+        prefix = f"drop-v2/{match.group(1)} "
         assert visible.startswith(prefix)
         records.append((match.group(1), json.loads(visible[len(prefix) :])))
 
     assert used == len(text.encode("utf-8")) == raised.value.required
     assert 'data-requested="' + str(raised.value.required) + '"' in text
     assert records
-    unit_record = next(
+    run_record = next(
         record
         for kind, record in records
-        if kind == "unit" and record.get("id") == result.units[1].id
+        if kind == "unit-run" and record.get("first_ref") == result.units[1].origin.ref
     )
-    assert set(unit_record) == {"id", "origin", "reason"}
-    assert unit_record["origin"] == {
-        "source": result.units[1].origin.source,
-        "ref": result.units[1].origin.ref,
-        "char_span": [0, 35],
-    }
-    assert unit_record["reason"] == "budget"
+    assert set(run_record) == {"source", "first_ref", "last_ref", "count", "sha256"}
+    assert run_record["source"] == result.units[1].origin.source
+    assert run_record["count"] >= 1
 
 
 @pytest.mark.parametrize(
@@ -562,9 +558,9 @@ def test_pdf_budget_is_complete_exact_and_never_truncates() -> None:
     assert len(minimum) == raised.value.required
     with pymupdf.open(stream=minimum, filetype="pdf") as document:
         minimum_text = "".join(page.get_text().replace("\n", "") for page in document)
-    assert "drop-v1/unit" in minimum_text
-    assert "drop-v1/relation" in minimum_text
-    assert "drop-v1/statement" in minimum_text
+    assert "drop-v2/unit-run" in minimum_text
+    assert "drop-v2/relation" in minimum_text
+    assert "drop-v2/statement" in minimum_text
     assert all(unit.id in minimum_text for unit in result.units)
     bundle = render_module._prepare_bundle(
         result,
@@ -574,8 +570,25 @@ def test_pdf_budget_is_complete_exact_and_never_truncates() -> None:
         available=len(unlimited),
     )
     dropped = bundle.selection["dropped"]
+    # The minimum may keep a unit whose run record would cost more, so its
+    # runs are verified against the source units rather than an empty set.
+    runs = [
+        json.loads(raw)
+        for raw in re.findall(r"drop-v2/unit-run (\{.*?\})", minimum_text)
+    ]
+    assert runs
+    for run in runs:
+        start = next(
+            index
+            for index, unit in enumerate(result.units)
+            if unit.origin.source == run["source"]
+            and unit.origin.ref == run["first_ref"]
+        )
+        covered = result.units[start : start + run["count"]]
+        assert covered[-1].origin.ref == run["last_ref"]
+        ids = "\n".join(unit.id for unit in covered).encode("utf-8")
+        assert hashlib.sha256(ids).hexdigest() == run["sha256"]
     for kind, records in (
-        ("unit", dropped["reported"]),
         ("relation", dropped["reported_relations"]),
         ("statement", dropped["reported_statements"]),
     ):
@@ -583,7 +596,7 @@ def test_pdf_budget_is_complete_exact_and_never_truncates() -> None:
             # PDF layout may represent a line wrap as whitespace.  The
             # invariant is that every canonical field and value survives; the
             # HTML wire test above separately proves exact reconstruction.
-            assert f"drop-v1/{kind}" in minimum_text
+            assert f"drop-v2/{kind}" in minimum_text
             pending: list[object] = [record]
             while pending:
                 value = pending.pop()

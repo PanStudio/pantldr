@@ -132,7 +132,7 @@ def test_repeated_explicit_files_emit_one_exact_grounded_collection(tmp_path):
     assert stderr == ""
     payload = json.loads(stdout)
 
-    assert payload["schema"] == 2
+    assert payload["schema"] == 3
     assert payload["kind"] == "collection"
     assert payload["subject"] == str(sources[0].parent)
     assert payload["manifest"]["models"] == []
@@ -217,7 +217,7 @@ def test_one_explicit_source_remains_the_stage_3_path(tmp_path):
     assert completed.returncode == 0, stderr
     payload = json.loads(stdout)
 
-    assert payload["schema"] == 2
+    assert payload["schema"] == 3
     assert payload["subject"] == str(source)
     assert payload["kind"] == "markdown"
     assert payload["summary"].startswith("markdown source with")

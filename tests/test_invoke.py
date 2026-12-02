@@ -108,7 +108,7 @@ def test_json_is_a_complete_addressable_projection(tmp_path, capsys):
 
     assert status == EXIT_OK
     assert stderr == ""
-    assert payload["schema"] == 2
+    assert payload["schema"] == 3
     assert payload["subject"] == str(path)
     assert payload["kind"] == "markdown"
     assert payload["summary"].startswith("markdown source with")
@@ -256,7 +256,7 @@ def test_budget_covers_the_complete_parseable_structured_output(
     assert dropped["relation_count"] >= 0
     assert dropped["reason"] == "budget"
     assert dropped["digest"]
-    assert dropped["unlisted"] + len(dropped["reported"]) == dropped["unit_count"]
+    assert sum(run["count"] for run in dropped["unit_runs"]) == dropped["unit_count"]
     assert "The compact fact survives selection." in stdout
     assert oversized not in stdout, "a unit may be kept whole or dropped, never sliced"
 
@@ -403,7 +403,7 @@ def test_output_file_suffix_infers_core_shape_when_out_is_omitted(
     elif shape == "pdf":
         assert payload.startswith(b"%PDF-")
     elif shape == "json":
-        assert json.loads(payload)["schema"] == 2
+        assert json.loads(payload)["schema"] == 3
     else:
         records = [json.loads(line) for line in payload.splitlines()]
         assert records[0]["type"] == "header"

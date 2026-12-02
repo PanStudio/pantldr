@@ -55,7 +55,7 @@ an explicit `--model off` evidence mode, not a prose-shaped silent fallback.
 | Output | `ansi` for stdout and unknown file suffixes, plus `md`, self-contained `html`, linked `pdf`, `json`, and `jsonl`; recognized `-o` suffixes infer a shape only when `--out` is omitted, and explicit `--out` wins; text or binary-safe output to stdout or `-o` / `--output` |
 | Citations | Human output cites exact origins inline by default. `--no-cite` uses stable IDs plus a source map instead. Structured output always retains origins |
 | Budget | `--budget N` is a hard ceiling over the complete rendered UTF-8 byte stream under the named `utf8-byte-v1` estimator. Framing, escaping, citations, ANSI bytes, the manifest, omission records, and the final newline all count |
-| Omissions | Units and relations are atomic. Every omitted unit and relation is identified concretely in the selection report; an impossible required envelope produces no partial stdout |
+| Omissions | Units and relations are atomic. Omitted units are addressed as contiguous runs in canonical unit order (source, first and last ref, count, SHA-256 of the run's IDs; D-060) and every omitted relation is identified concretely in the selection report; a larger budget recovers what was omitted; an impossible required envelope produces no partial stdout |
 | Machine manifest | JSON and JSONL record input source/kind/tier/byte count/SHA-256, acquisition and extraction timings, PanTLDR and representation versions, model and role backend, estimator and ID schemes, and selection accounting |
 | Exit status | `0` success; `1` runtime or extraction error; `2` invalid CLI usage; `3` unsupported format or tier; `4` input not found; `5` budget cannot be satisfied |
 

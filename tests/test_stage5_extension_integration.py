@@ -373,7 +373,7 @@ def test_external_renderer_is_inside_the_budget_and_utf8_boundary(
     selection = payload["manifest"]["selection"]
     assert len(bounded.encode("utf-8")) <= ceiling
     assert selection["used"] == len(bounded.encode("utf-8"))
-    assert selection["dropped"]["reported"]
+    assert selection["dropped"]["unit_runs"]
     assert envelope["format"]["renderer"]["name"] == "wire"
 
 

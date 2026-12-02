@@ -21,11 +21,12 @@ from typing import Any, Callable
 from .bundle import Bundle, Finding, project
 from .unit import Extraction, GapKind, GroundedStatement, Origin, Relation, Unit
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 COUNTER_NAME = "utf8-byte-v1"
 COUNTER_SCOPE = "complete-output"
 EXTENSION_RENDER_ENVELOPE_SCHEMA = "pantldr-extension-render-envelope-v1"
-HUMAN_DROP_RECORD_WIRE = "drop-v1"
+HUMAN_DROP_RECORD_WIRE = "drop-v2"
+UNIT_RUN_DIGEST = "sha256-newline-joined-unit-ids-v1"
 
 _Rendered = str | bytes
 _BudgetBuilder = Callable[[Bundle, "RenderOptions"], _Rendered]
@@ -148,8 +149,9 @@ def render(
 
     Units are selected by a salience-ranked prefix, but emitted in source order.
     A unit is atomic; it is never sliced merely to make a limit.  The induced
-    relation graph contains no dangling endpoints.  Every omitted unit and
-    relation is concretely identified inside the ceiling; if that mandatory
+    relation graph contains no dangling endpoints.  Every omitted unit is
+    addressed by a contiguous run in canonical unit order (D-060), and every
+    omitted relation is concretely identified inside the ceiling; if that mandatory
     envelope cannot fit, :class:`BudgetTooSmall` is raised.
     """
 
@@ -727,10 +729,8 @@ def _prepare_bundle(
 ) -> Bundle:
     bundle = project(result, selected)
     selected_ids = {unit.id for unit in bundle.units}
-    dropped_units = [
-        unit for index, unit in enumerate(result.units) if index not in selected
-    ]
-    records = [_drop_unit_record(unit) for unit in dropped_units]
+    records = _drop_unit_runs(result, selected)
+    dropped_unit_count = sum(record["count"] for record in records)
     relation_records = [
         {
             # Relation has no first-class ID in the Stage 1 IR.  Its stable
@@ -788,7 +788,7 @@ def _prepare_bundle(
         "selected_units": len(bundle.units),
         "selected_statements": len(bundle.summary_claims),
         "dropped": {
-            "unit_count": len(records),
+            "unit_count": dropped_unit_count,
             "relation_count": len(relation_records),
             "statement_count": len(statement_records),
             "reason": (
@@ -797,11 +797,12 @@ def _prepare_bundle(
                 else None
             ),
             "digest": hashlib.sha256(canonical).hexdigest(),
-            # Concrete identity records are mandatory output, never optional
-            # detail.  A budget that cannot carry every record fails instead
-            # of replacing omitted identities with a hash-only commitment.
-            "reported": records,
-            "unlisted": 0,
+            # Every omitted unit is addressed by exactly one contiguous run in
+            # canonical unit order (D-060).  A run names its source, first and
+            # last native refs, count, and a SHA-256 of its unit IDs; a larger
+            # budget recovers the units themselves.
+            "unit_runs": records,
+            "unit_run_digest": UNIT_RUN_DIGEST,
             "reported_relations": relation_records,
             "unlisted_relations": 0,
             "reported_statements": statement_records,
@@ -811,12 +812,41 @@ def _prepare_bundle(
     return bundle
 
 
-def _drop_unit_record(unit: Unit) -> dict[str, Any]:
-    return {
-        "id": unit.id,
-        "origin": _origin_to_dict(unit.origin),
-        "reason": "budget",
-    }
+def _drop_unit_runs(result: Extraction, selected: set[int]) -> list[dict[str, Any]]:
+    """Group omitted units into maximal runs in canonical unit order.
+
+    Canonical order is the extraction's unit position, never ``Unit.id`` or a
+    snapshot path (D-026).  A run ends at a selected unit or a source change,
+    so its ``first_ref``..``last_ref`` range always names one source.
+    """
+
+    runs: list[dict[str, Any]] = []
+    current: list[Unit] = []
+
+    def close() -> None:
+        if not current:
+            return
+        ids = "\n".join(unit.id for unit in current).encode("utf-8")
+        runs.append(
+            {
+                "source": current[0].origin.source,
+                "first_ref": current[0].origin.ref,
+                "last_ref": current[-1].origin.ref,
+                "count": len(current),
+                "sha256": hashlib.sha256(ids).hexdigest(),
+            }
+        )
+        current.clear()
+
+    for index, unit in enumerate(result.units):
+        if index in selected:
+            close()
+            continue
+        if current and current[-1].origin.source != unit.origin.source:
+            close()
+        current.append(unit)
+    close()
+    return runs
 
 
 def _human_drop_record(
@@ -831,11 +861,12 @@ def _human_drop_record(
     separators inert while retaining exact JSON round-tripping.  Backticks are
     additionally written as a JSON Unicode escape so an adversarial source or
     native reference cannot open a Markdown code span.  Keys and separators
-    are canonical, and the fixed ``drop-v1`` prefix versions the framing
+    are canonical, and the fixed ``drop-v2`` prefix versions the framing
     independently of the record objects committed by the drop-set digest.
 
-    A no-cite human artifact keeps the same concrete omitted IDs and reasons,
-    but moves unit and statement origins behind those IDs in its source map.
+    A no-cite human artifact keeps the same run digests, counts, and
+    statement IDs, but moves run and statement origins behind those keys in
+    its source map.
     The authoritative machine record and the digest input are unchanged.
     """
 
@@ -843,8 +874,9 @@ def _human_drop_record(
 
     displayed = dict(record)
     if not cite:
-        if kind == "unit":
-            displayed.pop("origin", None)
+        if kind == "unit-run":
+            for key in ("source", "first_ref", "last_ref"):
+                displayed.pop(key, None)
         elif kind == "statement":
             displayed.pop("origins", None)
     payload = json.dumps(
@@ -1108,8 +1140,12 @@ def _origin_from_record(value: object) -> Origin | None:
 
 def _drop_record_origins(kind: str, record: dict[str, Any]) -> list[Origin]:
     values: list[object]
-    if kind == "unit":
-        values = [record.get("origin")]
+    if kind == "unit-run":
+        source = record.get("source")
+        refs = [record.get("first_ref"), record.get("last_ref")]
+        values = [
+            {"source": source, "ref": ref} for ref in dict.fromkeys(refs)
+        ]
     elif kind == "statement":
         raw = record.get("origins")
         values = list(raw) if isinstance(raw, list) else []
@@ -1143,15 +1179,15 @@ def _source_map_entries(
 
     dropped = bundle.selection["dropped"]
     for kind, records in (
-        ("unit", dropped["reported"]),
+        ("unit-run", dropped["unit_runs"]),
         ("statement", dropped["reported_statements"]),
     ):
         for record in records:
-            record_id = record.get("id")
+            record_id = record.get("sha256" if kind == "unit-run" else "id")
             origins = tuple(_drop_record_origins(kind, record))
             if not isinstance(record_id, str) or not origins:
                 continue
-            key = record_id if kind == "unit" else f"statement-{record_id}"
+            key = f"run-{record_id}" if kind == "unit-run" else f"statement-{record_id}"
             entries.append((key, origins))
     return entries
 
@@ -1551,7 +1587,7 @@ def _build_html(bundle: Bundle, options: _RenderOptions) -> str:
         reference_origins.extend(unit.origin for unit in presented_units)
         reference_origins.extend(gap.origin for gap in bundle.gaps)
         for kind, records in (
-            ("unit", dropped["reported"]),
+            ("unit-run", dropped["unit_runs"]),
             ("statement", dropped["reported_statements"]),
         ):
             for record in records:
@@ -1617,7 +1653,7 @@ def _build_html(bundle: Bundle, options: _RenderOptions) -> str:
         ]
     )
     drop_groups = (
-        ("unit", dropped["reported"]),
+        ("unit-run", dropped["unit_runs"]),
         ("relation", dropped["reported_relations"]),
         ("statement", dropped["reported_statements"]),
     )
@@ -1991,9 +2027,9 @@ def _build_ansi(bundle: Bundle, options: _RenderOptions) -> str:
         or dropped["statement_count"]
     ):
         lines.append(f"drop-set sha256 {dropped['digest']}")
-        for item in dropped["reported"]:
+        for item in dropped["unit_runs"]:
             lines.append(
-                f"- {_human_drop_record('unit', item, cite=options.cite)}"
+                f"- {_human_drop_record('unit-run', item, cite=options.cite)}"
             )
         for relation in dropped["reported_relations"]:
             lines.append(
@@ -2031,8 +2067,8 @@ def _markdown_selection(
         or dropped["statement_count"]
     ):
         lines.append(f"- Drop-set SHA-256: `{dropped['digest']}`")
-        for item in dropped["reported"]:
-            record = _human_drop_record("unit", item, cite=cite)
+        for item in dropped["unit_runs"]:
+            record = _human_drop_record("unit-run", item, cite=cite)
             lines.append(f"  - {_markdown_code_span(record)}")
         for relation in dropped["reported_relations"]:
             record = _human_drop_record("relation", relation, cite=cite)

@@ -189,7 +189,7 @@ def test_json_and_jsonl_keep_structured_claims_and_typed_absences():
     )
 
     payload = json.loads(render(result, output="json"))
-    assert payload["schema"] == 2
+    assert payload["schema"] == 3
     assert payload["summary"] == expected_summary
     assert payload["summary_claims"] == [
         {
@@ -216,7 +216,7 @@ def test_json_and_jsonl_keep_structured_claims_and_typed_absences():
     assert payload["manifest"]["versions"]["representation"] == 2
 
     records = [json.loads(line) for line in render(result, output="jsonl").splitlines()]
-    assert records[0]["schema"] == 2
+    assert records[0]["schema"] == 3
     assert records[0]["summary"] == expected_summary
     assert records[0]["summary_claims"] == payload["summary_claims"]
     assert records[-1]["gaps"] == payload["gaps"]
