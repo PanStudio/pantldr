@@ -12,6 +12,20 @@ that names the entry it replaces.
 
 ## 2026-12-01 · Maintainer decisions on relations and gaps
 
+### D-070 · Dropped claim records digest their origins
+
+**Decided.** Maintainer decision (S1). A record in
+`selection.dropped.reported_statements` keeps `id`, `missing_evidence_runs` and
+`evidence_count`, and replaces `origins` with `origin_count` plus
+`origins_sha256`, a SHA-256 over the claim's origins list as canonical compact
+JSON (sorted keys, UTF-8; `statement_origin_digest =
+sha256-canonical-json-origins-v1`). The origins are recovered by rerunning with
+a larger budget. Human drop records carry the same fields, so no-cite artifacts
+no longer list a `statement-<id>` source-map entry.
+
+**Why.** Three claims on the PanCode guide folder copied 34, 299 and 918
+origins, about 102 KB, which kept the folder minimum above 65536.
+
 ### D-069 · Omitted relations are index runs
 
 **Decided.** Maintainer decision. `selection.dropped.reported_relations` and

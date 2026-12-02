@@ -918,10 +918,8 @@ def test_tight_budget_never_keeps_a_claim_with_omitted_evidence() -> None:
                 )
             ),
             "evidence_count": len(statement.evidence_unit_ids),
-            "origins": [
-                {"source": origin.source, "ref": origin.ref}
-                for origin in statement.origins
-            ],
+            "origin_count": len(statement.origins),
+            "origins_sha256": render_module._origins_digest(statement.origins),
             "reason": "budget-evidence-omitted",
         }
     ]

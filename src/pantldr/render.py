@@ -29,6 +29,7 @@ EXTENSION_RENDER_ENVELOPE_SCHEMA = "pantldr-extension-render-envelope-v1"
 HUMAN_DROP_RECORD_WIRE = "drop-v2"
 UNIT_RUN_DIGEST = "sha256-newline-joined-unit-ids-v1"
 GAP_RUN_DIGEST = "sha256-newline-joined-gap-ids-v1"
+STATEMENT_ORIGIN_DIGEST = "sha256-canonical-json-origins-v1"
 RELATION_RUN_DIGEST = "sha256-newline-joined-canonical-relation-records-v1"
 
 _Rendered = str | bytes
@@ -857,7 +858,9 @@ def _prepare_bundle(
                 )
             ),
             "evidence_count": len(statement.evidence_unit_ids),
-            "origins": [_origin_to_dict(origin) for origin in statement.origins],
+            # Origins are counted and digested; a larger budget recovers them (D-070).
+            "origin_count": len(statement.origins),
+            "origins_sha256": _origins_digest(statement.origins),
             "reason": "budget-evidence-omitted",
         }
         for statement in result.summary_claims
@@ -914,6 +917,7 @@ def _prepare_bundle(
             "gap_run_digest": GAP_RUN_DIGEST,
             "relation_runs": _drop_relation_runs(relation_records),
             "relation_run_digest": RELATION_RUN_DIGEST,
+            "statement_origin_digest": STATEMENT_ORIGIN_DIGEST,
             "reported_statements": statement_records,
             "unlisted_statements": 0,
         },
@@ -1402,6 +1406,22 @@ def _gap_totals_text(selection: dict[str, Any]) -> str:
     if not totals:
         return "none"
     return ", ".join(f"{kind} {count}" for kind, count in totals.items())
+
+
+def _origins_digest(origins: "tuple[Origin, ...] | list[Origin]") -> str:
+    """SHA-256 over a claim's canonical origins list (D-070)."""
+
+    import hashlib
+    import json
+
+    payload = json.dumps(
+        [_origin_to_dict(origin) for origin in origins],
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _drop_record_origins(kind: str, record: dict[str, Any]) -> list[Origin]:

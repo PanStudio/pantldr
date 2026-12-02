@@ -253,9 +253,14 @@ def test_budgeted_no_cite_drop_origins_move_to_source_map(shape: str) -> None:
     assert len(text.encode("utf-8")) == raised.value.required
     assert "drop-v2/unit-run" in text
     assert "drop-v2/statement" in text
-    # The omitted unit is addressed by its run and its origin (D-060, D-068).
-    assert f"statement-{statement.id}" in text
-    origin = render_module._source_map_origin_label(omitted.origin)
+    # The omitted unit is addressed by its run and its origin (D-060, D-068);
+    # the claim keeps its id and digests its origins (D-070).
+    joined = text.replace(
+        '</code></p>\n<p class="drop-record-fragment"><code class="record-code">', ""
+    )
+    assert statement.id in joined
+    assert render_module._origins_digest(statement.origins) in joined
+    origin = render_module._origin_label(omitted.origin)
     if shape == "html":
         source_map = text[text.index('<section id="references"') : text.index('</section>', text.index('<section id="references"'))]
         selection = text[text.index('<section id="selection"') :]

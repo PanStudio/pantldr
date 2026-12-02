@@ -322,15 +322,10 @@ def test_human_drop_wire_carries_complete_safe_canonical_records(shape):
                 "id": statement.id,
                 "missing_evidence_runs": "RUNS",
                 "evidence_count": 3,
-                "origins": [
-                    {"source": "kept.md", "ref": "line:1", "char_span": [0, 25]},
-                    {
-                        "source": unsafe_source,
-                        "ref": unsafe_ref,
-                        "char_span": [7, 99],
-                    },
-                    {"source": "plain.md", "ref": "line:3"},
-                ],
+                "origin_count": 3,
+                "origins_sha256": render_module._origins_digest(
+                    statement.origins
+                ),
                 "reason": "budget-evidence-omitted",
             }
         ],
