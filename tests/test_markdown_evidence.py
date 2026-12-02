@@ -98,3 +98,58 @@ def test_markdown_emits_no_section_containment_relations(tmp_path):
     assert not [r for r in result.relations if r.evidence == "section containment"]
     body = next(u for u in result.units if u.content.startswith("A run"))
     assert body.structure == ("Guide", "Terms")
+
+
+def _gappy(tmp_path, n=40):
+    body = "\n\n".join(f"Paragraph {i} cites missing-{i}.md here." for i in range(n))
+    (tmp_path / "g.md").write_text("# G\n\n" + body + "\n", encoding="utf-8")
+    (tmp_path / "other.md").write_text("# Other\n\nSee g.md.\n", encoding="utf-8")
+    return pantldr.summarize(tmp_path, output="json").extraction
+
+
+def test_gaps_fit_in_full_when_they_fit(tmp_path):
+    import json
+    from pantldr.render import render
+
+    extraction = _gappy(tmp_path, 3)
+    out = json.loads(render(extraction, output="json", budget=10**6))
+    dropped = out["manifest"]["selection"]["dropped"] if "selection" not in out else out["selection"]["dropped"]
+    assert dropped["gap_count"] == 0 and dropped["gap_runs"] == []
+    assert len(out["gaps"]) == len(extraction.gaps) > 0
+
+
+def test_omitted_gaps_are_runs_and_totals_always_show(tmp_path):
+    import hashlib
+    import json
+    from pantldr.render import BudgetTooSmall, render
+
+    extraction = _gappy(tmp_path)
+    total = len(extraction.gaps)
+    assert total >= 40
+    full = len(render(extraction, output="json", budget=10**7).encode())
+    budget = full // 3
+    payload = render(extraction, output="json", budget=budget)
+    assert len(payload.encode()) <= budget
+    out = json.loads(payload)
+    selection = out.get("selection") or out["manifest"]["selection"]
+    dropped = selection["dropped"]
+    assert sum(selection["gap_totals"].values()) == total
+    shown = len(out["gaps"])
+    assert dropped["gap_count"] == total - shown > 0
+    assert sum(run["count"] for run in dropped["gap_runs"]) == dropped["gap_count"]
+    from pantldr.bundle import project
+
+    ids = [g.id for g in project(extraction, set()).gaps][shown:]
+    position = 0
+    for run in dropped["gap_runs"]:
+        chunk = ids[position : position + run["count"]]
+        assert run["sha256"] == hashlib.sha256("\n".join(chunk).encode()).hexdigest()
+        position += run["count"]
+    for shape in ("md", "ansi", "html", "jsonl"):
+        try:
+            text = render(extraction, output=shape, budget=budget)
+        except BudgetTooSmall:
+            continue
+        assert len(text.encode()) <= budget
+        if shape in ("md", "ansi"):
+            assert "gap" in text.lower() and "totals" in text.lower()

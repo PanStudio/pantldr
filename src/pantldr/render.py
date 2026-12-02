@@ -28,6 +28,7 @@ COUNTER_SCOPE = "complete-output"
 EXTENSION_RENDER_ENVELOPE_SCHEMA = "pantldr-extension-render-envelope-v1"
 HUMAN_DROP_RECORD_WIRE = "drop-v2"
 UNIT_RUN_DIGEST = "sha256-newline-joined-unit-ids-v1"
+GAP_RUN_DIGEST = "sha256-newline-joined-gap-ids-v1"
 
 _Rendered = str | bytes
 _BudgetBuilder = Callable[[Bundle, "RenderOptions"], _Rendered]
@@ -217,12 +218,63 @@ def _render_budgeted(
     builder: _BudgetBuilder,
     exhaustive_prefixes: bool = False,
 ) -> _Rendered:
-    """Apply the one canonical selection policy to text or binary builders."""
+    """Apply the one canonical selection policy to text or binary builders.
+
+    Every gap is shown when that fits (the D-015/D-060 unit search).  When it
+    cannot, units are chosen with every gap addressed by a run, and then the
+    longest canonical gap prefix that still fits is shown in full (D-066).
+    """
 
     if budget is not None and budget <= 0:
         raise ValueError("budget must be a positive integer")
     _validate_result(result)
+    try:
+        return _select_units(
+            result, output=output, budget=budget, options=options,
+            builder=builder, exhaustive_prefixes=exhaustive_prefixes, gaps=None,
+        )[1]
+    except BudgetTooSmall as with_all_gaps:
+        if not result.gaps:
+            raise
+        assert budget is not None
+        try:
+            selected, rendered, available = _select_units(
+                result, output=output, budget=budget, options=options,
+                builder=builder, exhaustive_prefixes=exhaustive_prefixes, gaps=0,
+            )
+        except BudgetTooSmall as without_gaps:
+            raise BudgetTooSmall(
+                budget,
+                min(with_all_gaps.required, without_gaps.required),
+                output,
+                without_gaps.counter,
+            ) from None
+    low, high = 0, len(result.gaps) - 1
+    while low < high:
+        middle = (low + high + 1) // 2
+        candidate = _settle_used(
+            result, selected, options, builder,
+            requested=budget, available=available, gaps=middle,
+        )
+        if _payload_size(candidate) <= budget:
+            low, rendered = middle, candidate
+        else:
+            high = middle - 1
+    if _payload_size(rendered) > budget:  # pragma: no cover - design boundary
+        raise AssertionError("gap selection exceeded the budget")
+    return rendered
 
+
+def _select_units(
+    result: Extraction,
+    *,
+    output: str,
+    budget: int | None,
+    options: RenderOptions,
+    builder: _BudgetBuilder,
+    exhaustive_prefixes: bool,
+    gaps: int | None,
+) -> tuple[set[int], _Rendered, int]:
     all_indexes = set(range(len(result.units)))
     available, unlimited_text = _settle_available(
         result,
@@ -231,7 +283,7 @@ def _render_budgeted(
         builder,
     )
     if budget is None:
-        return unlimited_text
+        return all_indexes, unlimited_text, available
 
     # A complete projection has no omission inventory and can therefore be
     # smaller than an empty projection that must name every omitted item.
@@ -242,9 +294,10 @@ def _render_budgeted(
         builder,
         requested=budget,
         available=available,
+            gaps=gaps,
     )
     if _payload_size(complete_text) <= budget:
-        return complete_text
+        return all_indexes, complete_text, available
 
     ranked_indexes = _ranked_unit_indexes(result)
     if exhaustive_prefixes:
@@ -264,13 +317,14 @@ def _render_budgeted(
                 builder,
                 requested=budget,
                 available=available,
+            gaps=gaps,
             )
             size = _payload_size(candidate)
             lower_bounds.append((size, prefix_size))
             if size <= budget:
                 best = (prefix_size, candidate)
         if best is not None:
-            return best[1]
+            return set(ranked_indexes[: best[0]]), best[1], available
         lower_bounds.append((_payload_size(complete_text), len(ranked_indexes)))
         # Exact minima in lower-bound order; stop once no remaining bound can
         # beat the best exact minimum.  This reports the same minimum as
@@ -280,7 +334,7 @@ def _render_budgeted(
             if required is not None and bound >= required:
                 break
             exact = _retryable_required(
-                result, set(ranked_indexes[:size]), options, builder, available,
+                result, set(ranked_indexes[:size]), options, builder, available, gaps=gaps,
             )
             required = exact if required is None else min(required, exact)
         assert required is not None
@@ -294,6 +348,7 @@ def _render_budgeted(
         builder,
         requested=budget,
         available=available,
+            gaps=gaps,
     )
     one_indexes = set(ranked_indexes[:1])
     one_text = (
@@ -304,6 +359,7 @@ def _render_budgeted(
             builder,
             requested=budget,
             available=available,
+            gaps=gaps,
         )
         if one_indexes
         else empty_text
@@ -335,6 +391,7 @@ def _render_budgeted(
             builder,
             requested=budget,
             available=available,
+            gaps=gaps,
         )
         if _payload_size(candidate) <= budget:
             special_best = (boundary, candidate)
@@ -346,7 +403,7 @@ def _render_budgeted(
         if one_indexes:
             boundary_sets.append(one_indexes)
         required = min(
-            _retryable_required(result, selected, options, builder, available)
+            _retryable_required(result, selected, options, builder, available, gaps=gaps)
             for selected in boundary_sets
         )
         counter = "binary-byte-v1" if output == "pdf" else COUNTER_NAME
@@ -356,7 +413,9 @@ def _render_budgeted(
         # The empty projection is the only fitting structural boundary.  Every
         # ordinary non-empty prefix is at least as rich as the tested one-unit
         # prefix; an explicitly tested claim-completion boundary may still fit.
-        return special_best[1] if special_best is not None else empty_text
+        if special_best is not None:
+            return set(ranked_indexes[: special_best[0]]), special_best[1], available
+        return set(), empty_text, available
 
     # Concrete drop records make a selected unit richer than its omitted
     # record.  Prefix size is monotone after the two explicitly tested human
@@ -379,6 +438,7 @@ def _render_budgeted(
             builder,
             requested=budget,
             available=available,
+            gaps=gaps,
         )
         if _payload_size(candidate) <= budget:
             low = middle
@@ -391,7 +451,7 @@ def _render_budgeted(
     used = _payload_size(best)
     if used > budget:  # pragma: no cover - the assertion is the design boundary
         raise AssertionError(f"renderer emitted {used} tokens against {budget}")
-    return best
+    return set(ranked_indexes[:best_size]), best, available
 
 
 def _ranked_unit_indexes(result: Extraction) -> list[int]:
@@ -594,6 +654,8 @@ def _retryable_required(
     options: RenderOptions,
     builder: _BudgetBuilder,
     available: int,
+    *,
+    gaps: int | None = None,
 ) -> int:
     """Return a ceiling guaranteed to fit this exact projection on retry.
 
@@ -611,6 +673,7 @@ def _retryable_required(
             builder,
             requested=required,
             available=available,
+            gaps=gaps,
         )
         measured = _payload_size(payload)
         if measured <= required:
@@ -700,6 +763,7 @@ def _settle_used(
     *,
     requested: int | None,
     available: int,
+    gaps: int | None = None,
 ) -> _Rendered:
     """Render until the serialized ``used`` field equals the real byte count."""
 
@@ -714,6 +778,7 @@ def _settle_used(
         requested=requested,
         used=used,
         available=available,
+        gaps=gaps,
     )
     if options.extension_capabilities is not None:
         bundle.manifest.setdefault(
@@ -744,8 +809,21 @@ def _prepare_bundle(
     requested: int | None,
     used: int,
     available: int,
+    gaps: int | None = None,
 ) -> Bundle:
     bundle = project(result, selected)
+    # Gaps join the budget (D-066): ``gaps`` keeps that many in canonical
+    # order and addresses the rest by contiguous runs.  Per-kind totals are
+    # always reported so absence stays visible when the bodies are omitted.
+    gap_totals: dict[str, int] = {}
+    for finding in bundle.gaps:
+        gap_totals[str(finding.kind)] = gap_totals.get(str(finding.kind), 0) + 1
+    omitted_gaps = [] if gaps is None else bundle.gaps[gaps:]
+    if gaps is not None:
+        bundle.gaps = bundle.gaps[:gaps]
+    gap_records = _drop_gap_runs(omitted_gaps)
+    if omitted_gaps:
+        _prune_fusion_gap_copies(bundle)
     selected_ids = {unit.id for unit in bundle.units}
     records = _drop_unit_runs(result, selected)
     dropped_unit_count = sum(record["count"] for record in records)
@@ -782,15 +860,18 @@ def _prepare_bundle(
             for unit_id in statement.evidence_unit_ids
         )
     ]
-    if records or relation_records or statement_records:
+    if records or relation_records or statement_records or gap_records:
         import json
 
+        digest_input: dict[str, Any] = {
+            "units": records,
+            "relations": relation_records,
+            "statements": statement_records,
+        }
+        if gap_records:
+            digest_input["gaps"] = gap_records
         canonical = json.dumps(
-            {
-                "units": records,
-                "relations": relation_records,
-                "statements": statement_records,
-            },
+            digest_input,
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
@@ -805,13 +886,15 @@ def _prepare_bundle(
         "available": available,
         "selected_units": len(bundle.units),
         "selected_statements": len(bundle.summary_claims),
+        "gap_totals": dict(sorted(gap_totals.items())),
         "dropped": {
             "unit_count": dropped_unit_count,
             "relation_count": len(relation_records),
             "statement_count": len(statement_records),
+            "gap_count": len(omitted_gaps),
             "reason": (
                 "budget"
-                if records or relation_records or statement_records
+                if records or relation_records or statement_records or gap_records
                 else None
             ),
             "digest": hashlib.sha256(canonical).hexdigest(),
@@ -821,6 +904,8 @@ def _prepare_bundle(
             # budget recovers the units themselves.
             "unit_runs": records,
             "unit_run_digest": UNIT_RUN_DIGEST,
+            "gap_runs": gap_records,
+            "gap_run_digest": GAP_RUN_DIGEST,
             "reported_relations": relation_records,
             "unlisted_relations": 0,
             "reported_statements": statement_records,
@@ -828,6 +913,78 @@ def _prepare_bundle(
         },
     }
     return bundle
+
+
+def _prune_fusion_gap_copies(bundle: Bundle) -> None:
+    """Keep the manifest's unresolved-reference copies only for shown gaps.
+
+    ``manifest.fusion.unresolved_references`` repeats each unresolved-reference
+    gap body.  When a gap is addressed by a run instead, its copy goes too,
+    and the omitted count is recorded beside the list (D-066).
+    """
+
+    fusion = bundle.manifest.get("fusion")
+    if not isinstance(fusion, dict):
+        return
+    entries = fusion.get("unresolved_references")
+    if not isinstance(entries, list):
+        return
+    shown: dict[tuple[str, str], list[str]] = {}
+    for finding in bundle.gaps:
+        if finding.kind is GapKind.UNRESOLVED_REFERENCE:
+            shown.setdefault((finding.origin.source, finding.origin.ref), []).append(
+                finding.content
+            )
+    kept = []
+    for entry in entries:
+        origin = entry.get("origin") if isinstance(entry, dict) else None
+        key = (
+            (origin.get("source"), origin.get("ref"))
+            if isinstance(origin, dict)
+            else (None, None)
+        )
+        target = entry.get("raw_target") if isinstance(entry, dict) else None
+        contents = shown.get(key, ())  # type: ignore[call-overload]
+        if isinstance(target, str) and any(f'"{target}"' in text for text in contents):
+            kept.append(entry)
+    bundle.manifest["fusion"] = {
+        **fusion,
+        "unresolved_references": kept,
+        "unresolved_references_omitted": len(entries) - len(kept),
+    }
+
+
+def _drop_gap_runs(omitted: list[Finding]) -> list[dict[str, Any]]:
+    """Group omitted gaps into maximal runs of one source and one kind."""
+
+    runs: list[dict[str, Any]] = []
+    current: list[Finding] = []
+
+    def close() -> None:
+        if not current:
+            return
+        ids = "\n".join(finding.id for finding in current).encode("utf-8")
+        runs.append(
+            {
+                "source": current[0].origin.source,
+                "kind": str(current[0].kind),
+                "first_ref": current[0].origin.ref,
+                "last_ref": current[-1].origin.ref,
+                "count": len(current),
+                "sha256": hashlib.sha256(ids).hexdigest(),
+            }
+        )
+        current.clear()
+
+    for finding in omitted:
+        if current and (
+            current[-1].origin.source != finding.origin.source
+            or current[-1].kind != finding.kind
+        ):
+            close()
+        current.append(finding)
+    close()
+    return runs
 
 
 def _drop_unit_runs(result: Extraction, selected: set[int]) -> list[dict[str, Any]]:
@@ -892,7 +1049,7 @@ def _human_drop_record(
 
     displayed = dict(record)
     if not cite:
-        if kind == "unit-run":
+        if kind in {"unit-run", "gap-run"}:
             for key in ("source", "first_ref", "last_ref"):
                 displayed.pop(key, None)
         elif kind == "statement":
@@ -1157,9 +1314,16 @@ def _origin_from_record(value: object) -> Origin | None:
         return None
 
 
+def _gap_totals_text(selection: dict[str, Any]) -> str:
+    totals = selection.get("gap_totals") or {}
+    if not totals:
+        return "none"
+    return ", ".join(f"{kind} {count}" for kind, count in totals.items())
+
+
 def _drop_record_origins(kind: str, record: dict[str, Any]) -> list[Origin]:
     values: list[object]
-    if kind == "unit-run":
+    if kind in {"unit-run", "gap-run"}:
         source = record.get("source")
         refs = [record.get("first_ref"), record.get("last_ref")]
         values = [
@@ -1199,14 +1363,15 @@ def _source_map_entries(
     dropped = bundle.selection["dropped"]
     for kind, records in (
         ("unit-run", dropped["unit_runs"]),
+        ("gap-run", dropped["gap_runs"]),
         ("statement", dropped["reported_statements"]),
     ):
         for record in records:
-            record_id = record.get("sha256" if kind == "unit-run" else "id")
+            record_id = record.get("id" if kind == "statement" else "sha256")
             origins = tuple(_drop_record_origins(kind, record))
             if not isinstance(record_id, str) or not origins:
                 continue
-            key = f"run-{record_id}" if kind == "unit-run" else f"statement-{record_id}"
+            key = f"statement-{record_id}" if kind == "statement" else f"run-{record_id}"
             entries.append((key, origins))
     return entries
 
@@ -1607,6 +1772,7 @@ def _build_html(bundle: Bundle, options: _RenderOptions) -> str:
         reference_origins.extend(gap.origin for gap in bundle.gaps)
         for kind, records in (
             ("unit-run", dropped["unit_runs"]),
+            ("gap-run", dropped["gap_runs"]),
             ("statement", dropped["reported_statements"]),
         ):
             for record in records:
@@ -1666,13 +1832,15 @@ def _build_html(bundle: Bundle, options: _RenderOptions) -> str:
         )
     lines.extend(
         [
-            f'<div><dt>Dropped</dt><dd>{dropped["unit_count"]} units · {dropped["relation_count"]} relations · {dropped["statement_count"]} claims</dd></div>',
+            f'<div><dt>Dropped</dt><dd>{dropped["unit_count"]} units · {dropped["relation_count"]} relations · {dropped["statement_count"]} claims · {dropped["gap_count"]} gaps</dd></div>',
+            f'<div><dt>Gap totals</dt><dd>{_html_safe(_gap_totals_text(bundle.selection))}</dd></div>',
             f'<div><dt>Drop-set SHA-256</dt><dd>{dropped["digest"]}</dd></div>',
             "</dl>",
         ]
     )
     drop_groups = (
         ("unit-run", dropped["unit_runs"]),
+        ("gap-run", dropped["gap_runs"]),
         ("relation", dropped["reported_relations"]),
         ("statement", dropped["reported_statements"]),
     )
@@ -2038,17 +2206,24 @@ def _build_ansi(bundle: Bundle, options: _RenderOptions) -> str:
     lines.append(
         f"dropped {dropped['unit_count']} units and "
         f"{dropped['relation_count']} relations and "
-        f"{dropped['statement_count']} summary claims"
+        f"{dropped['statement_count']} summary claims and "
+        f"{dropped['gap_count']} gaps"
     )
+    lines.append(f"gap totals {_gap_totals_text(selection)}")
     if (
         dropped["unit_count"]
         or dropped["relation_count"]
         or dropped["statement_count"]
+        or dropped["gap_count"]
     ):
         lines.append(f"drop-set sha256 {dropped['digest']}")
         for item in dropped["unit_runs"]:
             lines.append(
                 f"- {_human_drop_record('unit-run', item, cite=options.cite)}"
+            )
+        for item in dropped["gap_runs"]:
+            lines.append(
+                f"- {_human_drop_record('gap-run', item, cite=options.cite)}"
             )
         for relation in dropped["reported_relations"]:
             lines.append(
@@ -2078,16 +2253,22 @@ def _markdown_selection(
         f"- Selected units: **{selection['selected_units']}**",
         f"- Dropped for budget: **{dropped['unit_count']} units**, "
         f"**{dropped['relation_count']} relations**, "
-        f"**{dropped['statement_count']} summary claims**",
+        f"**{dropped['statement_count']} summary claims**, "
+        f"**{dropped['gap_count']} gaps**",
+        f"- Gap totals: {_markdown_code_span(_gap_totals_text(selection))}",
     ]
     if (
         dropped["unit_count"]
         or dropped["relation_count"]
         or dropped["statement_count"]
+        or dropped["gap_count"]
     ):
         lines.append(f"- Drop-set SHA-256: `{dropped['digest']}`")
         for item in dropped["unit_runs"]:
             record = _human_drop_record("unit-run", item, cite=cite)
+            lines.append(f"  - {_markdown_code_span(record)}")
+        for item in dropped["gap_runs"]:
+            record = _human_drop_record("gap-run", item, cite=cite)
             lines.append(f"  - {_markdown_code_span(record)}")
         for relation in dropped["reported_relations"]:
             record = _human_drop_record("relation", relation, cite=cite)

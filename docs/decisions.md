@@ -12,6 +12,32 @@ that names the entry it replaces.
 
 ## 2026-12-01 · Maintainer decisions on relations and gaps
 
+### D-066 · Gaps join the budget, addressed by runs when omitted
+
+**Decided.** Maintainer decision. When a budget cannot carry every gap, the gaps
+that fit are shown in full and the rest are omitted. Omitted gaps are reported
+in `selection.dropped.gap_runs` as contiguous runs in canonical gap order, each
+run within one source and one kind: `{source, kind, first_ref, last_ref, count,
+sha256}`. The digest is SHA-256 over the newline-joined finding IDs
+(`gap_run_digest = sha256-newline-joined-gap-ids-v1`). `dropped.gap_count` gives
+the omitted count, and `selection.gap_totals` gives per-kind totals in every
+output shape, so absence is still reported when the bodies are omitted.
+Selection shows every gap when that fits. Otherwise it chooses units with every
+gap run-addressed, then shows the longest canonical gap prefix that still fits.
+`manifest.fusion.unresolved_references` keeps copies only for shown gaps and
+records `unresolved_references_omitted`. Gap runs enter the drop-set digest only
+when present, so digests are unchanged when every gap fits. No compatibility
+reader, and no second schema bump: schema 3 is new in this release.
+
+**Why.** Gaps were mandatory, so a collection with thousands of unresolved
+references (2442 on the PanCode guide folder) could not render under any
+ordinary budget. The manifest's duplicate gap copies alone were about 904 KB.
+
+**Open.** The guide folder still needs 538234 bytes at minimum. That is fusion
+candidate diagnostics (about 262 KB), summary-claim omission records with full
+evidence-ID lists (about 190 KB) and concrete relation records (about 52 KB).
+Relation and statement reporting await a maintainer decision.
+
 ### D-065 · Markdown and text emit no section-containment relations
 
 **Decided.** The Markdown/text extractor no longer emits a `describes` relation
