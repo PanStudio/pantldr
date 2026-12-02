@@ -144,7 +144,7 @@ evidence-ID lists (about 190 KB) and concrete relation records (about 52 KB).
 Relation and statement reporting await a maintainer decision.
 
 > **Resolved (2026-12-01).** D-067, D-068, D-069 and D-070 settled these. On 0.4.0
-> with D-071 the guide folder's `json` minimum is 39589 bytes, not 538234.
+> with D-071 the guide folder's `json` minimum is 39565 bytes, not 538234.
 
 ### D-065 · Markdown and text emit no section-containment relations
 
