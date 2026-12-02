@@ -318,7 +318,7 @@ def test_every_fused_shape_is_grounded_and_self_consistent(tmp_path, shape):
         assert "Orphans" not in stdout
         assert "missing-schema.json" in stdout
         if shape == "ansi":
-            match = re.search(r"(?m)^(\d+)/unlimited portable tokens", stdout)
+            match = re.search(r"(?m)^(\d+)/unlimited bytes", stdout)
         else:
             match = re.search(
                 r"Portable tokens: \*\*(\d+) / unlimited\*\*", stdout

@@ -146,7 +146,7 @@ def _reported_used(shape: str, text: str) -> int:
     if shape == "jsonl":
         return json.loads(text.splitlines()[-1])["selection"]["used"]
     if shape == "ansi":
-        match = re.search(r"(?m)^(\d+)/unlimited portable tokens", text)
+        match = re.search(r"(?m)^(\d+)/unlimited bytes", text)
     else:
         match = re.search(
             r"Portable tokens: \*\*(\d+) / unlimited\*\*", text

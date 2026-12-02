@@ -2301,7 +2301,7 @@ def _build_ansi(bundle: Bundle, options: _RenderOptions) -> str:
     ceiling = str(requested) if requested is not None else "unlimited"
     lines.append(paint("1", "Selection"))
     lines.append(
-        f"{selection['used']}/{ceiling} portable tokens "
+        f"{selection['used']}/{ceiling} bytes "
         f"({selection['counter']}, {selection['scope']}); "
         f"available {selection['available']}"
     )

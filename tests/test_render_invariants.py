@@ -44,7 +44,7 @@ def _selection(shape: str, text: str) -> dict:
         return json.loads(text.splitlines()[-1])["selection"]
 
     if shape == "ansi":
-        match = re.search(r"(?m)^(\d+)/(?:\d+|unlimited) portable tokens", text)
+        match = re.search(r"(?m)^(\d+)/(?:\d+|unlimited) bytes", text)
     else:
         match = re.search(
             r"Portable tokens: \*\*(\d+) / (?:\d+|unlimited)\*\*", text
