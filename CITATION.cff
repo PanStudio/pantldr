@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use PanTLDR in your work, please cite it using the metadata below."
+type: software
+title: "PanTLDR"
+abstract: >-
+  PanTLDR turns a file, folder, archive or documentation URL into a short brief whose claims link back to their evidence.
+authors:
+  - family-names: Kougkas
+    given-names: Anthony
+    orcid: "https://orcid.org/0000-0003-3943-663X"
+    affiliation: PanStudio
+  - name: PanStudio
+    website: "https://github.com/PanStudio"
+contact:
+  - family-names: Kougkas
+    given-names: Anthony
+    orcid: "https://orcid.org/0000-0003-3943-663X"
+    affiliation: PanStudio
+repository-code: "https://github.com/PanStudio/autotldr"
+url: "https://pypi.org/project/autotldr/"
+license: Apache-2.0
+version: "0.3.0"
+date-released: "2026-12-01"
+keywords:
+  - "summarization"
+  - "document analysis"
+  - "provenance"
+  - "local models"
