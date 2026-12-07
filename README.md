@@ -51,11 +51,9 @@ pantldr --version
 
 From a checkout:
 
-<!-- TODO: if the repository is renamed to PanStudio/pantldr, these become
-`git clone https://github.com/PanStudio/pantldr.git` and `cd pantldr`. -->
 ```bash
-git clone https://github.com/PanStudio/autotldr.git
-cd autotldr
+git clone https://github.com/PanStudio/pantldr.git
+cd pantldr
 uv venv --python 3.12
 uv pip install -e '.[all]'
 source .venv/bin/activate
@@ -273,7 +271,7 @@ The [first-user study](docs/first-user-validation.md) remains a follow-up learni
 
 ## Citing
 
-To cite PanTLDR in your work, use GitHub's **Cite this repository** button on [the repository page](https://github.com/PanStudio/autotldr). It gives APA and BibTeX entries from the repository's `CITATION.cff`.
+To cite PanTLDR in your work, use GitHub's **Cite this repository** button on [the repository page](https://github.com/PanStudio/pantldr). It gives APA and BibTeX entries from the repository's `CITATION.cff`.
 
 ## License
 
