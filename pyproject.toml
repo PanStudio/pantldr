@@ -32,6 +32,11 @@ data = [
 # Everything a full desktop install wants.
 all = ["pantldr[code,data,office,pdf,structured,web]"]
 
+[project.urls]
+Homepage = "https://github.com/PanStudio/autotldr"
+Repository = "https://github.com/PanStudio/autotldr"
+Issues = "https://github.com/PanStudio/autotldr/issues"
+
 [project.scripts]
 pantldr = "pantldr.cli:main"
 pantldr-mcp = "pantldr.mcp:main"

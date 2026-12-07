@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/autotldr_logo_transparent.png" alt="PanTLDR" width="180" />
+  <img src="assets/pantldr-logo.png" alt="PanTLDR" width="180" />
 </p>
 
 <h1 align="center">PanTLDR</h1>
@@ -51,6 +51,8 @@ pantldr --version
 
 From a checkout:
 
+<!-- TODO: if the repository is renamed to PanStudio/pantldr, these become
+`git clone https://github.com/PanStudio/pantldr.git` and `cd pantldr`. -->
 ```bash
 git clone https://github.com/PanStudio/autotldr.git
 cd autotldr
@@ -259,6 +261,9 @@ uv build
 uv run python scripts/check_release.py dist
 ```
 
+A release sets `version` and `date-released` in `CITATION.cff` before it is tagged;
+`check_release.py` fails when that version differs from the built wheel.
+
 The suite enforces lazy imports, a Tier 0 cold-start contract, warnings as errors, native
 parser behavior, source authority, grounded synthesis, exact budgets, and package contents.
 
@@ -266,8 +271,12 @@ Start with the [vision](docs/vision.md), [product contract](docs/product-alpha.m
 [technical specification](docs/spec-v1.md), and [decision log](docs/decisions.md).
 The [first-user study](docs/first-user-validation.md) remains a follow-up learning plan.
 
+## Citing
+
+To cite PanTLDR in your work, use GitHub's **Cite this repository** button on [the repository page](https://github.com/PanStudio/autotldr). It gives APA and BibTeX entries from the repository's `CITATION.cff`.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-Part of Anthony Kougkas's agentic engineering work: [akougkas.io/work/agentic-engineering](https://akougkas.io/work/agentic-engineering/)
+Part of PanStudio. Questions: contact@pancode.dev
