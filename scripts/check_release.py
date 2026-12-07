@@ -36,6 +36,11 @@ def main(argv: list[str]) -> int:
         if not any(name.endswith(suffix) for name in wheel_names):
             raise SystemExit(f"wheel is missing {suffix}")
 
+    version = wheels[0].name.split("-")[1]
+    citation = (Path(__file__).resolve().parents[1] / "CITATION.cff").read_text()
+    if f'\nversion: "{version}"\n' not in citation:
+        raise SystemExit(f"CITATION.cff version and date-released must be updated to {version}")
+
     print(
         f"release audit passed: {len(sdist_names)} sdist entries, "
         f"{len(wheel_names)} wheel entries"
