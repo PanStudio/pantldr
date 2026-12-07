@@ -33,9 +33,9 @@ data = [
 all = ["pantldr[code,data,office,pdf,structured,web]"]
 
 [project.urls]
-Homepage = "https://github.com/PanStudio/autotldr"
-Repository = "https://github.com/PanStudio/autotldr"
-Issues = "https://github.com/PanStudio/autotldr/issues"
+Homepage = "https://github.com/PanStudio/pantldr"
+Repository = "https://github.com/PanStudio/pantldr"
+Issues = "https://github.com/PanStudio/pantldr/issues"
 
 [project.scripts]
 pantldr = "pantldr.cli:main"
