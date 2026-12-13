@@ -44,7 +44,7 @@ def _selection(shape: str, text: str) -> dict:
         return json.loads(text.splitlines()[-1])["selection"]
 
     if shape == "ansi":
-        match = re.search(r"(?m)^(\d+)/(?:\d+|unlimited) portable tokens", text)
+        match = re.search(r"(?m)^(\d+)/(?:\d+|unlimited) bytes", text)
     else:
         match = re.search(
             r"Portable tokens: \*\*(\d+) / (?:\d+|unlimited)\*\*", text
@@ -81,12 +81,14 @@ def test_a_fitting_complete_human_projection_beats_larger_drop_envelope(shape):
 
 
 def test_one_unit_boundary_can_fit_even_when_empty_drop_envelope_cannot():
+    # Runs never span sources (D-060): the long-named source of the first unit
+    # costs a run record only when that unit is omitted.
     units = [
         _unit(
             index + 1,
             f"{index:02d}" + ("x" * (18 if index == 0 else 498)),
             salience=1 - index / 20,
-            source="s",
+            source=("a" * 300) if index == 0 else "s",
         )
         for index in range(8)
     ]
@@ -192,25 +194,28 @@ def test_every_dropped_unit_and_relation_has_a_concrete_identity_record():
     assert payload["manifest"]["models"] == []
     assert [unit["id"] for unit in payload["units"]] == [kept.id]
     assert payload["relations"] == []
-    assert dropped["unit_count"] == len(dropped["reported"]) == 1
-    assert dropped["unlisted"] == 0
-    assert dropped["reported"] == [
+    assert dropped["unit_count"] == 1
+    assert dropped["unit_run_digest"] == "sha256-newline-joined-unit-ids-v1"
+    assert dropped["unit_runs"] == [
         {
-            "id": omitted.id,
-            "origin": {"source": "source.md", "ref": "line:2"},
-            "reason": "budget",
+            "source": "source.md",
+            "first_ref": "line:2",
+            "last_ref": "line:2",
+            "count": 1,
+            "sha256": hashlib.sha256(omitted.id.encode()).hexdigest(),
         }
     ]
-    assert dropped["relation_count"] == len(dropped["reported_relations"]) == 1
-    assert dropped["unlisted_relations"] == 0
-    assert dropped["reported_relations"] == [
-        {
-            "index": 0,
-            "src": kept.id,
-            "dst": omitted.id,
-            "kind": "describes",
-            "reason": "budget",
-        }
+    assert dropped["relation_count"] == 1
+    assert dropped["relation_runs"] == [
+        _relation_run(
+            {
+                "index": 0,
+                "src": kept.id,
+                "dst": omitted.id,
+                "kind": "describes",
+                "reason": "budget",
+            }
+        )
     ]
 
 
@@ -259,10 +264,10 @@ def test_human_drop_wire_carries_complete_safe_canonical_records(shape):
     )
 
     text = render(result, output=shape, budget=8192)
-    prefix = "- drop-v1/" if shape == "ansi" else "  - `drop-v1/"
+    prefix = "- drop-v2/" if shape == "ansi" else "  - `drop-v2/"
     records: dict[str, list[dict]] = {
-        "unit": [],
-        "relation": [],
+        "unit-run": [],
+        "relation-run": [],
         "statement": [],
     }
     raw_record_lines = []
@@ -282,58 +287,59 @@ def test_human_drop_wire_carries_complete_safe_canonical_records(shape):
             allow_nan=False,
         ).replace("`", r"\u0060").replace("\x7f", r"\u007f")
         records[kind].append(value)
-        raw_record_lines.append(f"drop-v1/{kind} {raw_payload}")
+        raw_record_lines.append(f"drop-v2/{kind} {raw_payload}")
 
     expected = {
         "units": [
             {
-                "id": spanned.id,
-                "origin": {
-                    "source": unsafe_source,
-                    "ref": unsafe_ref,
-                    "char_span": [7, 99],
-                },
-                "reason": "budget",
+                "source": unsafe_source,
+                "first_ref": unsafe_ref,
+                "last_ref": unsafe_ref,
+                "count": 1,
+                "sha256": hashlib.sha256(spanned.id.encode()).hexdigest(),
             },
             {
-                "id": unspanned.id,
-                "origin": {"source": "plain.md", "ref": "line:3"},
-                "reason": "budget",
+                "source": "plain.md",
+                "first_ref": "line:3",
+                "last_ref": "line:3",
+                "count": 1,
+                "sha256": hashlib.sha256(unspanned.id.encode()).hexdigest(),
             },
         ],
         "relations": [
-            {
-                "index": 0,
-                "src": kept.id,
-                "dst": spanned.id,
-                "kind": "derives-from",
-                "reason": "budget",
-            }
+            _relation_run(
+                {
+                    "index": 0,
+                    "src": kept.id,
+                    "dst": spanned.id,
+                    "kind": "derives-from",
+                    "reason": "budget",
+                }
+            )
         ],
         "statements": [
             {
                 "id": statement.id,
-                "evidence_unit_ids": [kept.id, spanned.id, unspanned.id],
-                "missing_evidence_unit_ids": [spanned.id, unspanned.id],
-                "origins": [
-                    {"source": "kept.md", "ref": "line:1", "char_span": [0, 25]},
-                    {
-                        "source": unsafe_source,
-                        "ref": unsafe_ref,
-                        "char_span": [7, 99],
-                    },
-                    {"source": "plain.md", "ref": "line:3"},
-                ],
+                "missing_evidence_runs": "RUNS",
+                "evidence_count": 3,
+                "origin_count": 3,
+                "origins_sha256": render_module._origins_digest(
+                    statement.origins
+                ),
                 "reason": "budget-evidence-omitted",
             }
         ],
     }
     observed = {
-        "units": records["unit"],
-        "relations": records["relation"],
+        "units": records["unit-run"],
+        "relations": records["relation-run"],
         "statements": records["statement"],
     }
 
+    # Missing evidence is named by the unit runs that hold it (D-068).
+    expected["statements"][0]["missing_evidence_runs"] = [
+        run["sha256"] for run in expected["units"]
+    ]
     assert observed == expected
     wire = "\n".join(raw_record_lines)
     assert "`" not in wire
@@ -487,3 +493,104 @@ def test_budget_selection_uses_logarithmically_many_full_serializations(monkeypa
 
     assert 0 < selection["selected_units"] < len(units)
     assert calls < 80, f"selection rebuilt the full bundle {calls} times"
+
+
+def test_omitted_units_are_contiguous_runs_in_canonical_order_per_source():
+    units = [
+        _unit(1, "a" * 8000, salience=0.0, source="a.md"),
+        _unit(2, "b" * 8000, salience=0.0, source="a.md"),
+        _unit(3, "kept fact", salience=1.0, source="a.md"),
+        _unit(4, "c" * 8000, salience=0.0, source="a.md"),
+        _unit(5, "d" * 8000, salience=0.0, source="b.md"),
+    ]
+    result = Extraction(source="collection", kind="collection", units=units)
+
+    text = render(result, output="json", budget=6000)
+    payload = json.loads(text)
+    dropped = payload["manifest"]["selection"]["dropped"]
+
+    assert len(text.encode("utf-8")) <= 6000
+    assert [unit["id"] for unit in payload["units"]] == [units[2].id]
+    runs = dropped["unit_runs"]
+    expected_groups = [units[0:2], units[3:4], units[4:5]]
+    assert [run["count"] for run in runs] == [2, 1, 1]
+    assert dropped["unit_count"] == 4
+    for run, group in zip(runs, expected_groups, strict=True):
+        assert run["source"] == group[0].origin.source
+        assert run["first_ref"] == group[0].origin.ref
+        assert run["last_ref"] == group[-1].origin.ref
+        ids = "\n".join(unit.id for unit in group).encode("utf-8")
+        assert run["sha256"] == hashlib.sha256(ids).hexdigest()
+
+
+def test_budgeted_json_is_compact_and_unbudgeted_json_keeps_its_indent():
+    result = Extraction(
+        source="c.md", kind="markdown", units=[_unit(1, "one fact", source="c.md")]
+    )
+
+    unbudgeted = render(result, output="json")
+    budgeted = render(result, output="json", budget=65536)
+
+    assert unbudgeted.startswith('{\n  "schema": 3')
+    assert budgeted.startswith('{"schema":3,')
+    assert budgeted.count("\n") == 1 and budgeted.endswith("}\n")
+    assert json.loads(budgeted)["manifest"]["selection"]["used"] == len(
+        budgeted.encode("utf-8")
+    )
+
+
+@pytest.mark.parametrize("shape", ["ansi", "md", "html"])
+def test_too_small_minimum_is_exact_without_a_fixed_point_per_prefix(
+    shape, monkeypatch
+):
+    units = [
+        _unit(index + 1, f"fact {index} " + "w" * (40 + 37 * index), salience=index / 30)
+        for index in range(30)
+    ]
+    result = Extraction(source="source.md", kind="markdown", units=units)
+    options = render_module.RenderOptions(shape, True, False, 2)
+    builder = render_module._BUILDERS[shape]
+    _, _ = render_module._settle_available(result, set(range(30)), options, builder)
+    available, _ = render_module._settle_available(
+        result, set(range(30)), options, builder
+    )
+    ranked = render_module._ranked_unit_indexes(result)
+    brute = min(
+        render_module._retryable_required(
+            result, set(ranked[:size]), options, builder, available
+        )
+        for size in range(len(ranked) + 1)
+    )
+
+    calls = []
+    original = render_module._settle_used
+
+    def counting(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(render_module, "_settle_used", counting)
+    with pytest.raises(render_module.BudgetTooSmall) as raised:
+        render(result, output=shape, budget=10)
+
+    assert raised.value.required == brute
+    # One render per prefix plus a few fixed points; the old slow path ran a
+    # full retry fixed point for every prefix (about 4n renders).
+    assert len(calls) <= len(units) + 12
+
+
+def _relation_run(*records):
+    """One D-069 relation run over contiguous omitted relation records."""
+    import hashlib as _h
+    import json as _j
+
+    joined = "\n".join(
+        _j.dumps(r, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        for r in records
+    )
+    return {
+        "first_index": records[0]["index"],
+        "last_index": records[-1]["index"],
+        "count": len(records),
+        "sha256": _h.sha256(joined.encode()).hexdigest(),
+    }

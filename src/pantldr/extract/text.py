@@ -2,8 +2,10 @@
 
 Tier 0: the structure is already in the file, so nothing here needs a model. The
 heading hierarchy gives ``structure``, line ranges give verifiable origins, and
-outbound links and file paths become REFERENCE units, which is fusion signal 1
-and the cheapest way to discover that two files in a folder are related.
+outbound links and file paths are recorded on the unit whose text contains them
+(``meta["references"]``, D-062).  Fusion resolves them from there, which is
+signal 1 and the cheapest way to discover that two files in a folder are
+related, without one thin unit per link.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ..unit import Extraction, Modality, Origin, Relation, RelationKind, Role, Unit
+from ..unit import Extraction, Modality, Origin, Role, Unit
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
 _FENCE = re.compile(r"^\s*(```|~~~)(.*)$")
@@ -24,6 +26,35 @@ _PATH_REF = re.compile(
     r"(?<![\w/])((?:\.{1,2}/)?[\w.\-]+(?:/[\w.\-]+)*"
     r"\.[A-Za-z][A-Za-z0-9]{0,7})(?![\w/])"
 )
+# A bare token is a file reference only when its extension names a file type.
+# Dotted configuration keys and qualified names (``safety.limits``,
+# ``fleet.permissions.mode``, ``run.settled``) share the path shape but are
+# not files (D-064).  Explicit Markdown link targets are not filtered.
+# Extensions that are also common key segments (``map``, ``key``, ``out``,
+# ``app``) are left out on purpose: a false reference is worse than a miss.
+_FILE_EXTENSIONS = frozenset(
+    """
+    md markdown mdx rst txt adoc asciidoc tex bib html htm xhtml css scss
+    sass less xml xsd xsl svg json jsonc json5 jsonl ndjson geojson yaml yml
+    toml ini cfg conf env properties lock csv tsv xlsx xlsm xls ods parquet
+    arrow feather avro orc h5 hdf5 nc zarr fits npy npz pkl pickle db sqlite
+    sqlite3 sql pdf docx doc pptx ppt odt odp rtf epub png jpg jpeg gif webp
+    bmp tiff ico mp3 mp4 wav webm mov py pyi pyw pyx ipynb js mjs cjs jsx ts
+    tsx mts cts go rs c h cc cpp cxx hpp hh hxx java kt kts scala groovy
+    gradle rb php pl pm lua jl swift mm cs dart zig nim exs erl
+    hs sh bash zsh fish ksh ps1 psm1 psd1 bat cmd exe dll so dylib
+    wasm lnk dmg msi deb rpm apk zip tar gz tgz bz2 xz zst 7z rar
+    whl egg jar war log patch diff proto graphql gql vue svelte astro mk
+    cmake dockerfile tf hcl nix plist service desktop pem crt
+    """.split()
+)
+
+
+def _is_file_token(token: str) -> bool:
+    # A directory separator is path evidence on its own (``src/kernels/solve.cu``).
+    if "/" in token:
+        return True
+    return token.rsplit(".", 1)[-1].casefold() in _FILE_EXTENSIONS
 
 _DEFINITION = re.compile(r"^\s*(?:[-*]\s+)?\*\*([^*]+)\*\*\s*[:—-]\s+\S")
 _CAVEAT_CUE = re.compile(
@@ -62,7 +93,6 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
 
     result = Extraction(source=source, kind=kind)
     heading_stack: list[tuple[int, str]] = []
-    section_unit_by_path: dict[tuple[str, ...], str] = {}
 
     for block in _blocks(lines, is_markdown, line_offsets, len(text)):
         structure = tuple(title for _, title in heading_stack)
@@ -81,7 +111,11 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
                 line_offsets,
                 structure=structure,
                 role=Role.UNKNOWN,
-                salience=max(0.4, 1.0 - 0.1 * level),
+                # A heading is the structure path of the text under it, and
+                # every body unit already carries that path.  Ranking it below
+                # body text lets brief/standard and tight budgets show what
+                # the document says rather than its table of contents (D-063).
+                salience=max(0.3, 0.45 - 0.02 * level),
                 meta={
                     "heading": True,
                     "heading_level": level,
@@ -89,7 +123,6 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
                 },
             )
             result.units.append(unit)
-            section_unit_by_path[structure] = unit.id
             continue
 
         if block.kind == "code":
@@ -133,21 +166,17 @@ def extract_text(text: str, *, source: str, kind: str = "text") -> Extraction:
                 meta=_prose_cues(body),
             )
 
+        # Outbound references (fusion signal 1) stay on the unit whose text
+        # contains them, so each link is grounded at its exact block (D-062).
+        if references := [
+            {"target": target, "label": label or None, "ref_kind": kind}
+            for target, label, kind in reference_specs(body)
+        ]:
+            unit.meta["references"] = references
+        # No section-containment relation: ``structure`` already names the
+        # section of every unit (D-065).
         result.units.append(unit)
 
-        if parent := section_unit_by_path.get(structure):
-            result.relations.append(
-                Relation(
-                    src=parent,
-                    dst=unit.id,
-                    kind=RelationKind.DESCRIBES,
-                    evidence="section containment",
-                )
-            )
-
-        result.units.extend(
-            _references(source, body, block, line_offsets, structure)
-        )
 
     if is_markdown and not any(u.meta.get("heading_level") for u in result.units):
         result.gaps.append("no headings: the document carries no explicit structure")
@@ -397,42 +426,6 @@ def _prose_cues(body: str) -> dict[str, bool]:
     }
 
 
-def _references(
-    source: str,
-    body: str,
-    block: _Block,
-    offsets: list[int],
-    structure: tuple[str, ...],
-) -> list[Unit]:
-    """Outbound references: fusion signal 1, exact and free.
-
-    A markdown link, a bare URL, or a path-shaped token naming another file is
-    the strongest and cheapest evidence that two things in a folder belong
-    together. These are emitted as units so fusion can resolve them against the
-    other files it saw, without re-parsing anything.
-    """
-    units: list[Unit] = []
-    for target, label, kind in reference_specs(body):
-        units.append(
-            Unit(
-                source=source,
-                modality=Modality.REFERENCE,
-                content=target,
-                origin=Origin(
-                    source,
-                    _ref(block.start, block.end),
-                    _span(offsets, block.start, block.end),
-                ),
-                role=Role.UNKNOWN,
-                structure=structure,
-                salience=0.3,
-                meta={"target": target, "label": label or None, "ref_kind": kind},
-            )
-        )
-
-    return units
-
-
 def reference_specs(body: str) -> list[tuple[str, str, str]]:
     """Return conservative outbound-reference facts without assigning origins.
 
@@ -468,6 +461,8 @@ def reference_specs(body: str) -> list[tuple[str, str, str]]:
     for m in _PATH_REF.finditer(body):
         start, end = m.span(1)
         if any(start < occupied_end and occupied_start < end for occupied_start, occupied_end in occupied):
+            continue
+        if not _is_file_token(m.group(1)):
             continue
         add(m.group(1), "", "path")
 

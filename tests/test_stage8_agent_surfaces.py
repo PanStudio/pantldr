@@ -841,3 +841,16 @@ def test_skill_is_concise_instruction_only_and_has_required_ui_metadata():
         in metadata
     )
     assert "$pantldr" in metadata
+
+
+def test_argument_errors_name_the_expected_fields(tmp_path):
+    server = mcp.MCPServer(roots=(tmp_path,))
+    wrong = _tool_call(server, {"source": ["notes.md"]})
+    assert wrong["error"]["code"] == -32602
+    message = wrong["error"]["data"]["detail"]
+    assert "missing required field: sources" in message
+    assert "expected fields:" in message and "sources" in message
+    extra = _tool_call(server, {"sources": ["notes.md"], "source": "x"})
+    message = extra["error"]["data"]["detail"]
+    assert "unexpected field: source (did you mean sources?)" in message
+    assert "expected fields: allowEvidenceFallback, budget, detail" in message

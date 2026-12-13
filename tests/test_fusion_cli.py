@@ -132,7 +132,7 @@ def test_repeated_explicit_files_emit_one_exact_grounded_collection(tmp_path):
     assert stderr == ""
     payload = json.loads(stdout)
 
-    assert payload["schema"] == 2
+    assert payload["schema"] == 3
     assert payload["kind"] == "collection"
     assert payload["subject"] == str(sources[0].parent)
     assert payload["manifest"]["models"] == []
@@ -217,7 +217,7 @@ def test_one_explicit_source_remains_the_stage_3_path(tmp_path):
     assert completed.returncode == 0, stderr
     payload = json.loads(stdout)
 
-    assert payload["schema"] == 2
+    assert payload["schema"] == 3
     assert payload["subject"] == str(source)
     assert payload["kind"] == "markdown"
     assert payload["summary"].startswith("markdown source with")
@@ -318,7 +318,7 @@ def test_every_fused_shape_is_grounded_and_self_consistent(tmp_path, shape):
         assert "Orphans" not in stdout
         assert "missing-schema.json" in stdout
         if shape == "ansi":
-            match = re.search(r"(?m)^(\d+)/unlimited portable tokens", stdout)
+            match = re.search(r"(?m)^(\d+)/unlimited bytes", stdout)
         else:
             match = re.search(
                 r"Portable tokens: \*\*(\d+) / unlimited\*\*", stdout
@@ -341,7 +341,7 @@ def test_enforced_fused_budget_keeps_mandatory_claims_and_findings(tmp_path, sha
     assert too_small.returncode == 5
     assert tiny_stdout == ""
     required_match = re.search(
-        r"minimum valid addressable output needs (\d+) portable tokens",
+        r"minimum valid addressable output needs (\d+) bytes",
         tiny_stderr,
     )
     assert required_match is not None

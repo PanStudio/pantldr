@@ -28,6 +28,49 @@ pancode hub install <checkout>/pancode --user
 
 Installing launches nothing.
 
+### Project scope, from a local checkout
+
+To use a development checkout in one project instead of the PyPI release:
+
+```bash
+pancode hub install <checkout>/pancode --project   # into <project>/.pancode/plugins
+```
+
+Then override the Agent Plugin's server in the project's `.pancode/mcp.yaml`,
+under the same id so it replaces the plugin's `uvx` launch, pointing at the
+checkout's own entry point:
+
+```yaml
+version: 1
+servers:
+  - id: pantldr
+    command: <checkout>/.venv/bin/pantldr-mcp
+    args: [--root, /path/to/root, --refuse-hidden-sources]
+    timeoutMs: 600000
+    toolActionClasses:
+      pantldr_summarize: read
+```
+
+In the session, run `/reload hub` and `/reload mcp`, then the two MCP approvals
+below, both in-session: `/mcp trust pantldr` for launch, then
+`/mcp trust pantldr --surface` for the tool surface. An absolute
+`command` inside the project is bound into the trust digest, so reinstalling
+the checkout's `.venv` makes the trust stale until you approve it again.
+
+A project install needs these approvals, in order:
+
+1. The hub install itself, which writes into the project's `.pancode/` and,
+   in new project state, also approves the package it wrote. If the plugin
+   still shows as untrusted afterwards, approve the project's plugin state
+   with `/trust` in the session or `pancode config trust plugins` from a shell.
+2. Launch trust for the project declaration (`/mcp trust pantldr`). Changing
+   its command, args, environment, timeout or action classes needs it again.
+3. The tool-surface approval (`/mcp trust pantldr --surface`), separate from
+   launch trust. Until it is given, the tool is listed but every call is
+   refused.
+4. Only for prose mode in a fleet worker: the network grant
+   (`pancode mcp trust pantldr --network`). Evidence mode needs none.
+
 ## Approve it
 
 PanCode asks for two approvals before the model can call the tool:
@@ -42,7 +85,7 @@ server from outside a session.
 
 ## Launch and pin
 
-The server starts as `uvx --from pantldr==0.3.0 pantldr-mcp`. The exact version
+The server starts as `uvx --from pantldr==0.4.0 pantldr-mcp`. The exact version
 pins what uv is asked to install, not the bytes PyPI serves for it. The first
 launch downloads the package from PyPI, so it needs network access, and `uvx` must
 be on `PATH`.
@@ -65,7 +108,7 @@ version: 1
 servers:
   - id: pantldr-project
     command: uvx
-    args: [--from, "pantldr==0.3.0", pantldr-mcp, --root, /path/to/project, --refuse-hidden-sources]
+    args: [--from, "pantldr==0.4.0", pantldr-mcp, --root, /path/to/project, --refuse-hidden-sources]
     timeoutMs: 600000
     toolActionClasses:
       pantldr_summarize: read
@@ -110,7 +153,7 @@ grant.
 The Agent Plugin installs PanTLDR without extras: the base package uses the Python
 standard library only. A file whose format needs an extra answers
 `MISSING_OPTIONAL_DEPENDENCY` and names the extra. To add one, declare the server
-in your user `mcp.yaml` as above with `--from "pantldr[pdf]==0.3.0"` (or `office`,
+in your user `mcp.yaml` as above with `--from "pantldr[pdf]==0.4.0"` (or `office`,
 `structured`, `code`, `web`, `data`, `all`). The `code` extra has wheels for
 Python 3.12 only, so add `--python`, `"3.12"` before `--from` when you use it. The
 `pdf` extra brings PyMuPDF, which is licensed AGPL.

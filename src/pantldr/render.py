@@ -14,6 +14,7 @@ verifiable.  ``Unit.tokens`` remains a cheap diagnostic estimate only.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -21,11 +22,15 @@ from typing import Any, Callable
 from .bundle import Bundle, Finding, project
 from .unit import Extraction, GapKind, GroundedStatement, Origin, Relation, Unit
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 COUNTER_NAME = "utf8-byte-v1"
 COUNTER_SCOPE = "complete-output"
 EXTENSION_RENDER_ENVELOPE_SCHEMA = "pantldr-extension-render-envelope-v1"
-HUMAN_DROP_RECORD_WIRE = "drop-v1"
+HUMAN_DROP_RECORD_WIRE = "drop-v2"
+UNIT_RUN_DIGEST = "sha256-newline-joined-unit-ids-v1"
+GAP_RUN_DIGEST = "sha256-newline-joined-gap-ids-v1"
+STATEMENT_ORIGIN_DIGEST = "sha256-canonical-json-origins-v1"
+RELATION_RUN_DIGEST = "sha256-newline-joined-canonical-relation-records-v1"
 
 _Rendered = str | bytes
 _BudgetBuilder = Callable[[Bundle, "RenderOptions"], _Rendered]
@@ -45,10 +50,9 @@ class BudgetTooSmall(ValueError):
         self.required = required
         self.output = output
         self.counter = counter
-        unit = "portable tokens" if counter == COUNTER_NAME else "bytes"
         super().__init__(
-            f"budget {limit} is too small for {output}; the minimum valid "
-            f"addressable output needs {required} {unit} ({counter})"
+            f"budget {limit} bytes is too small for {output}; the minimum valid "
+            f"addressable output needs {required} bytes ({counter})"
         )
 
 
@@ -75,7 +79,7 @@ class RenderOptions:
     output: str
     cite: bool
     color: bool
-    indent: int
+    indent: int | None
     extension_capabilities: dict[str, object] | None = None
     extension_renderer: dict[str, object] | None = None
 
@@ -141,15 +145,16 @@ def render(
     budget: int | None = None,
     cite: bool = True,
     color: bool = False,
-    indent: int = 2,
+    indent: int | None = 2,
     registry: object | None = None,
 ) -> str:
     """Render ``result`` with a complete-output portable-token ceiling.
 
     Units are selected by a salience-ranked prefix, but emitted in source order.
     A unit is atomic; it is never sliced merely to make a limit.  The induced
-    relation graph contains no dangling endpoints.  Every omitted unit and
-    relation is concretely identified inside the ceiling; if that mandatory
+    relation graph contains no dangling endpoints.  Every omitted unit is
+    addressed by a contiguous run in canonical unit order (D-060), and every
+    omitted relation by a source-order index run (D-069), inside the ceiling; if that mandatory
     envelope cannot fit, :class:`BudgetTooSmall` is raised.
     """
 
@@ -180,6 +185,10 @@ def render(
         builder = _extension_builder(spec, resolved)
         canonical_output = spec.name
         renderer_manifest = spec.as_manifest()
+    # Budgeted JSON is compact: indentation is whitespace the ceiling would
+    # otherwise pay for (D-061).  Unbudgeted JSON keeps the requested indent.
+    if canonical_output == "json" and budget is not None:
+        indent = None
     options = RenderOptions(
         canonical_output,
         cite,
@@ -194,7 +203,6 @@ def render(
         budget=budget,
         options=options,
         builder=builder,
-        exhaustive_prefixes=canonical_output in {"ansi", "md", "html"},
     )
     if not isinstance(rendered, str):  # pragma: no cover - core text boundary
         raise TypeError(f"text renderer {canonical_output!r} returned bytes")
@@ -208,14 +216,71 @@ def _render_budgeted(
     budget: int | None,
     options: RenderOptions,
     builder: _BudgetBuilder,
-    exhaustive_prefixes: bool = False,
 ) -> _Rendered:
-    """Apply the one canonical selection policy to text or binary builders."""
+    """Apply the one canonical selection policy to text or binary builders.
+
+    Every gap is shown when that fits (the D-015/D-060 unit search).  When it
+    cannot, units are chosen with every gap addressed by a run, and then the
+    longest canonical gap prefix that still fits is shown in full (D-066).
+    """
 
     if budget is not None and budget <= 0:
         raise ValueError("budget must be a positive integer")
     _validate_result(result)
+    if budget is not None and "timings" in result.meta:
+        # Wall-clock timings would move the byte count, and with it ``used``,
+        # ``available`` and the retryable minimum, between identical runs
+        # (D-071).  Budgeted output omits them; unbudgeted output keeps them.
+        import copy
 
+        result = copy.copy(result)
+        result.meta = {k: v for k, v in result.meta.items() if k != "timings"}
+    try:
+        return _select_units(
+            result, output=output, budget=budget, options=options,
+            builder=builder, gaps=None,
+        )[1]
+    except BudgetTooSmall as with_all_gaps:
+        if not result.gaps:
+            raise
+        assert budget is not None
+        try:
+            selected, rendered, available = _select_units(
+                result, output=output, budget=budget, options=options,
+                builder=builder, gaps=0,
+            )
+        except BudgetTooSmall as without_gaps:
+            raise BudgetTooSmall(
+                budget,
+                min(with_all_gaps.required, without_gaps.required),
+                output,
+                without_gaps.counter,
+            ) from None
+    low, high = 0, len(result.gaps) - 1
+    while low < high:
+        middle = (low + high + 1) // 2
+        candidate = _settle_used(
+            result, selected, options, builder,
+            requested=budget, available=available, gaps=middle,
+        )
+        if _payload_size(candidate) <= budget:
+            low, rendered = middle, candidate
+        else:
+            high = middle - 1
+    if _payload_size(rendered) > budget:  # pragma: no cover - design boundary
+        raise AssertionError("gap selection exceeded the budget")
+    return rendered
+
+
+def _select_units(
+    result: Extraction,
+    *,
+    output: str,
+    budget: int | None,
+    options: RenderOptions,
+    builder: _BudgetBuilder,
+    gaps: int | None,
+) -> tuple[set[int], _Rendered, int]:
     all_indexes = set(range(len(result.units)))
     available, unlimited_text = _settle_available(
         result,
@@ -224,7 +289,7 @@ def _render_budgeted(
         builder,
     )
     if budget is None:
-        return unlimited_text
+        return all_indexes, unlimited_text, available
 
     # A complete projection has no omission inventory and can therefore be
     # smaller than an empty projection that must name every omitted item.
@@ -235,38 +300,17 @@ def _render_budgeted(
         builder,
         requested=budget,
         available=available,
+            gaps=gaps,
     )
     if _payload_size(complete_text) <= budget:
-        return complete_text
+        return all_indexes, complete_text, available
 
     ranked_indexes = _ranked_unit_indexes(result)
-    if exhaustive_prefixes:
-        best: tuple[int, _Rendered] | None = None
-        selected: set[int] = set()
-        for prefix_size in range(len(ranked_indexes)):
-            if prefix_size:
-                selected.add(ranked_indexes[prefix_size - 1])
-            candidate = _settle_used(
-                result,
-                selected,
-                options,
-                builder,
-                requested=budget,
-                available=available,
-            )
-            if _payload_size(candidate) <= budget:
-                best = (prefix_size, candidate)
-        if best is not None:
-            return best[1]
-        required = min(
-            _retryable_required(
-                result, set(ranked_indexes[:size]), options, builder, available,
-            )
-            for size in range(len(ranked_indexes) + 1)
-        )
-        counter = "binary-byte-v1" if output == "pdf" else COUNTER_NAME
-        raise BudgetTooSmall(budget, required, output, counter)
-
+    # Human shapes are best-effort (D-073, superseding D-029's guarantee for
+    # them): probe empty, one unit, every claim-completion boundary and all,
+    # then bisect between them.  Output is always valid and in budget, and the
+    # reported minimum always retries clean; json/jsonl stay exact because
+    # their size is monotone in the prefix.
     empty_text = _settle_used(
         result,
         set(),
@@ -274,6 +318,7 @@ def _render_budgeted(
         builder,
         requested=budget,
         available=available,
+            gaps=gaps,
     )
     one_indexes = set(ranked_indexes[:1])
     one_text = (
@@ -284,6 +329,7 @@ def _render_budgeted(
             builder,
             requested=budget,
             available=available,
+            gaps=gaps,
         )
         if one_indexes
         else empty_text
@@ -315,6 +361,7 @@ def _render_budgeted(
             builder,
             requested=budget,
             available=available,
+            gaps=gaps,
         )
         if _payload_size(candidate) <= budget:
             special_best = (boundary, candidate)
@@ -326,7 +373,7 @@ def _render_budgeted(
         if one_indexes:
             boundary_sets.append(one_indexes)
         required = min(
-            _retryable_required(result, selected, options, builder, available)
+            _retryable_required(result, selected, options, builder, available, gaps=gaps)
             for selected in boundary_sets
         )
         counter = "binary-byte-v1" if output == "pdf" else COUNTER_NAME
@@ -336,7 +383,9 @@ def _render_budgeted(
         # The empty projection is the only fitting structural boundary.  Every
         # ordinary non-empty prefix is at least as rich as the tested one-unit
         # prefix; an explicitly tested claim-completion boundary may still fit.
-        return special_best[1] if special_best is not None else empty_text
+        if special_best is not None:
+            return set(ranked_indexes[: special_best[0]]), special_best[1], available
+        return set(), empty_text, available
 
     # Concrete drop records make a selected unit richer than its omitted
     # record.  Prefix size is monotone after the two explicitly tested human
@@ -359,6 +408,7 @@ def _render_budgeted(
             builder,
             requested=budget,
             available=available,
+            gaps=gaps,
         )
         if _payload_size(candidate) <= budget:
             low = middle
@@ -371,7 +421,7 @@ def _render_budgeted(
     used = _payload_size(best)
     if used > budget:  # pragma: no cover - the assertion is the design boundary
         raise AssertionError(f"renderer emitted {used} tokens against {budget}")
-    return best
+    return set(ranked_indexes[:best_size]), best, available
 
 
 def _ranked_unit_indexes(result: Extraction) -> list[int]:
@@ -574,6 +624,8 @@ def _retryable_required(
     options: RenderOptions,
     builder: _BudgetBuilder,
     available: int,
+    *,
+    gaps: int | None = None,
 ) -> int:
     """Return a ceiling guaranteed to fit this exact projection on retry.
 
@@ -591,6 +643,7 @@ def _retryable_required(
             builder,
             requested=required,
             available=available,
+            gaps=gaps,
         )
         measured = _payload_size(payload)
         if measured <= required:
@@ -621,7 +674,7 @@ def to_markdown(
 def to_json(
     result: Extraction,
     *,
-    indent: int = 2,
+    indent: int | None = 2,
     budget: int | None = None,
 ) -> str:
     # Origins are structural data, not presentation chrome, so machine shapes
@@ -680,6 +733,7 @@ def _settle_used(
     *,
     requested: int | None,
     available: int,
+    gaps: int | None = None,
 ) -> _Rendered:
     """Render until the serialized ``used`` field equals the real byte count."""
 
@@ -694,6 +748,7 @@ def _settle_used(
         requested=requested,
         used=used,
         available=available,
+        gaps=gaps,
     )
     if options.extension_capabilities is not None:
         bundle.manifest.setdefault(
@@ -724,13 +779,27 @@ def _prepare_bundle(
     requested: int | None,
     used: int,
     available: int,
+    gaps: int | None = None,
 ) -> Bundle:
     bundle = project(result, selected)
+    # Gaps join the budget (D-066): ``gaps`` keeps that many in canonical
+    # order and addresses the rest by contiguous runs.  Per-kind totals are
+    # always reported so absence stays visible when the bodies are omitted.
+    gap_totals: dict[str, int] = {}
+    for finding in bundle.gaps:
+        gap_totals[str(finding.kind)] = gap_totals.get(str(finding.kind), 0) + 1
+    omitted_gaps = [] if gaps is None else bundle.gaps[gaps:]
+    if gaps is not None:
+        bundle.gaps = bundle.gaps[:gaps]
+    gap_records = _drop_gap_runs(omitted_gaps)
+    if omitted_gaps:
+        _prune_fusion_gap_copies(bundle)
+    if requested is not None:
+        _digest_fusion_candidates(bundle)
     selected_ids = {unit.id for unit in bundle.units}
-    dropped_units = [
-        unit for index, unit in enumerate(result.units) if index not in selected
-    ]
-    records = [_drop_unit_record(unit) for unit in dropped_units]
+    run_of_unit: dict[str, str] = {}
+    records = _drop_unit_runs(result, selected, run_of_unit)
+    dropped_unit_count = sum(record["count"] for record in records)
     relation_records = [
         {
             # Relation has no first-class ID in the Stage 1 IR.  Its stable
@@ -749,13 +818,18 @@ def _prepare_bundle(
     statement_records = [
         {
             "id": statement.id,
-            "evidence_unit_ids": list(statement.evidence_unit_ids),
-            "missing_evidence_unit_ids": [
-                unit_id
-                for unit_id in statement.evidence_unit_ids
-                if unit_id not in selected_ids
-            ],
-            "origins": [_origin_to_dict(origin) for origin in statement.origins],
+            # Missing evidence is named by the unit runs that hold it (D-068).
+            "missing_evidence_runs": list(
+                dict.fromkeys(
+                    run_of_unit[unit_id]
+                    for unit_id in statement.evidence_unit_ids
+                    if unit_id not in selected_ids
+                )
+            ),
+            "evidence_count": len(statement.evidence_unit_ids),
+            # Origins are counted and digested; a larger budget recovers them (D-070).
+            "origin_count": len(statement.origins),
+            "origins_sha256": _origins_digest(statement.origins),
             "reason": "budget-evidence-omitted",
         }
         for statement in result.summary_claims
@@ -764,15 +838,19 @@ def _prepare_bundle(
             for unit_id in statement.evidence_unit_ids
         )
     ]
-    if records or relation_records or statement_records:
+    relation_runs = _drop_relation_runs(relation_records)
+    if records or relation_records or statement_records or gap_records:
         import json
 
+        digest_input: dict[str, Any] = {
+            "units": records,
+            "relations": relation_runs,
+            "statements": statement_records,
+        }
+        if gap_records:
+            digest_input["gaps"] = gap_records
         canonical = json.dumps(
-            {
-                "units": records,
-                "relations": relation_records,
-                "statements": statement_records,
-            },
+            digest_input,
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
@@ -787,36 +865,219 @@ def _prepare_bundle(
         "available": available,
         "selected_units": len(bundle.units),
         "selected_statements": len(bundle.summary_claims),
+        "gap_totals": dict(sorted(gap_totals.items())),
         "dropped": {
-            "unit_count": len(records),
+            "unit_count": dropped_unit_count,
             "relation_count": len(relation_records),
             "statement_count": len(statement_records),
+            "gap_count": len(omitted_gaps),
             "reason": (
                 "budget"
-                if records or relation_records or statement_records
+                if records or relation_records or statement_records or gap_records
                 else None
             ),
             "digest": hashlib.sha256(canonical).hexdigest(),
-            # Concrete identity records are mandatory output, never optional
-            # detail.  A budget that cannot carry every record fails instead
-            # of replacing omitted identities with a hash-only commitment.
-            "reported": records,
-            "unlisted": 0,
-            "reported_relations": relation_records,
-            "unlisted_relations": 0,
+            # Every omitted unit is addressed by exactly one contiguous run in
+            # canonical unit order (D-060).  A run names its source, first and
+            # last native refs, count, and a SHA-256 of its unit IDs; a larger
+            # budget recovers the units themselves.
+            "unit_runs": records,
+            "unit_run_digest": UNIT_RUN_DIGEST,
+            "gap_runs": gap_records,
+            "gap_run_digest": GAP_RUN_DIGEST,
+            "relation_runs": relation_runs,
+            "relation_run_digest": RELATION_RUN_DIGEST,
+            "statement_origin_digest": STATEMENT_ORIGIN_DIGEST,
             "reported_statements": statement_records,
-            "unlisted_statements": 0,
         },
     }
     return bundle
 
 
-def _drop_unit_record(unit: Unit) -> dict[str, Any]:
-    return {
-        "id": unit.id,
-        "origin": _origin_to_dict(unit.origin),
-        "reason": "budget",
+def _digest_fusion_candidates(bundle: Bundle) -> None:
+    """Under a budget, replace fusion candidates by counts and a digest (D-067).
+
+    The digest is SHA-256 over the complete candidate mapping serialized as
+    canonical compact JSON (sorted keys, UTF-8).  Unbudgeted output keeps the
+    complete list.
+    """
+
+    import json
+
+    fusion = bundle.manifest.get("fusion")
+    if not isinstance(fusion, dict):
+        return
+    candidates = fusion.get("candidates")
+    if not isinstance(candidates, dict):
+        return
+    canonical = json.dumps(
+        candidates, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    bundle.manifest["fusion"] = {
+        **fusion,
+        "candidates": {
+            "counts": {
+                str(signal): len(items) if isinstance(items, list) else 0
+                for signal, items in sorted(candidates.items())
+            },
+            "sha256": hashlib.sha256(canonical).hexdigest(),
+            "digest": "sha256-canonical-json-candidates-v1",
+        },
     }
+
+
+def _prune_fusion_gap_copies(bundle: Bundle) -> None:
+    """Keep the manifest's unresolved-reference copies only for shown gaps.
+
+    ``manifest.fusion.unresolved_references`` repeats each unresolved-reference
+    gap body.  When a gap is addressed by a run instead, its copy goes too,
+    and the omitted count is recorded beside the list (D-066).
+    """
+
+    fusion = bundle.manifest.get("fusion")
+    if not isinstance(fusion, dict):
+        return
+    entries = fusion.get("unresolved_references")
+    if not isinstance(entries, list):
+        return
+    shown: dict[tuple[str | None, str | None], list[str]] = {}
+    for finding in bundle.gaps:
+        if finding.kind is GapKind.UNRESOLVED_REFERENCE:
+            shown.setdefault((finding.origin.source, finding.origin.ref), []).append(
+                finding.content
+            )
+    kept = []
+    for entry in entries:
+        origin = entry.get("origin") if isinstance(entry, dict) else None
+        key = (
+            (origin.get("source"), origin.get("ref"))
+            if isinstance(origin, dict)
+            else (None, None)
+        )
+        target = entry.get("raw_target") if isinstance(entry, dict) else None
+        contents = shown.get(key, []) if None not in key else []
+        if isinstance(target, str) and any(f'"{target}"' in text for text in contents):
+            kept.append(entry)
+    bundle.manifest["fusion"] = {
+        **fusion,
+        "unresolved_references": kept,
+        "unresolved_references_omitted": len(entries) - len(kept),
+    }
+
+
+def _drop_relation_runs(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group omitted relations into runs of contiguous source-order index (D-069).
+
+    The digest is SHA-256 over the run's relation records, each serialized as
+    canonical compact JSON and joined by newlines.
+    """
+
+    import json
+
+    runs: list[dict[str, Any]] = []
+    current: list[dict[str, Any]] = []
+
+    def close() -> None:
+        if not current:
+            return
+        joined = "\n".join(
+            json.dumps(r, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            for r in current
+        ).encode("utf-8")
+        runs.append(
+            {
+                "first_index": current[0]["index"],
+                "last_index": current[-1]["index"],
+                "count": len(current),
+                "sha256": hashlib.sha256(joined).hexdigest(),
+            }
+        )
+        current.clear()
+
+    for record in records:
+        if current and record["index"] != current[-1]["index"] + 1:
+            close()
+        current.append(record)
+    close()
+    return runs
+
+
+def _drop_gap_runs(omitted: list[Finding]) -> list[dict[str, Any]]:
+    """Group omitted gaps into maximal runs of one source and one kind."""
+
+    runs: list[dict[str, Any]] = []
+    current: list[Finding] = []
+
+    def close() -> None:
+        if not current:
+            return
+        ids = "\n".join(finding.id for finding in current).encode("utf-8")
+        runs.append(
+            {
+                "source": current[0].origin.source,
+                "kind": str(current[0].kind),
+                "first_ref": current[0].origin.ref,
+                "last_ref": current[-1].origin.ref,
+                "count": len(current),
+                "sha256": hashlib.sha256(ids).hexdigest(),
+            }
+        )
+        current.clear()
+
+    for finding in omitted:
+        if current and (
+            current[-1].origin.source != finding.origin.source
+            or current[-1].kind != finding.kind
+        ):
+            close()
+        current.append(finding)
+    close()
+    return runs
+
+
+def _drop_unit_runs(
+    result: Extraction,
+    selected: set[int],
+    run_of_unit: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """Group omitted units into maximal runs in canonical unit order.
+
+    Canonical order is the extraction's unit position, never ``Unit.id`` or a
+    snapshot path (D-026).  A run ends at a selected unit or a source change,
+    so its ``first_ref``..``last_ref`` range always names one source.
+    """
+
+    runs: list[dict[str, Any]] = []
+    current: list[Unit] = []
+
+    def close() -> None:
+        if not current:
+            return
+        ids = "\n".join(unit.id for unit in current).encode("utf-8")
+        digest = hashlib.sha256(ids).hexdigest()
+        if run_of_unit is not None:
+            for unit in current:
+                run_of_unit[unit.id] = digest
+        runs.append(
+            {
+                "source": current[0].origin.source,
+                "first_ref": current[0].origin.ref,
+                "last_ref": current[-1].origin.ref,
+                "count": len(current),
+                "sha256": digest,
+            }
+        )
+        current.clear()
+
+    for index, unit in enumerate(result.units):
+        if index in selected:
+            close()
+            continue
+        if current and current[-1].origin.source != unit.origin.source:
+            close()
+        current.append(unit)
+    close()
+    return runs
 
 
 def _human_drop_record(
@@ -831,11 +1092,12 @@ def _human_drop_record(
     separators inert while retaining exact JSON round-tripping.  Backticks are
     additionally written as a JSON Unicode escape so an adversarial source or
     native reference cannot open a Markdown code span.  Keys and separators
-    are canonical, and the fixed ``drop-v1`` prefix versions the framing
+    are canonical, and the fixed ``drop-v2`` prefix versions the framing
     independently of the record objects committed by the drop-set digest.
 
-    A no-cite human artifact keeps the same concrete omitted IDs and reasons,
-    but moves unit and statement origins behind those IDs in its source map.
+    A no-cite human artifact keeps the same run digests, counts, and
+    statement IDs, but moves run and statement origins behind those keys in
+    its source map.
     The authoritative machine record and the digest input are unchanged.
     """
 
@@ -843,10 +1105,9 @@ def _human_drop_record(
 
     displayed = dict(record)
     if not cite:
-        if kind == "unit":
-            displayed.pop("origin", None)
-        elif kind == "statement":
-            displayed.pop("origins", None)
+        if kind in {"unit-run", "gap-run"}:
+            for key in ("source", "first_ref", "last_ref"):
+                displayed.pop(key, None)
     payload = json.dumps(
         displayed,
         ensure_ascii=True,
@@ -944,6 +1205,7 @@ def _build_json(bundle: Bundle, options: _RenderOptions) -> str:
         json.dumps(
             _json_payload(bundle),
             indent=options.indent,
+            separators=(",", ":") if options.indent is None else None,
             ensure_ascii=False,
             default=str,
         )
@@ -1106,14 +1368,38 @@ def _origin_from_record(value: object) -> Origin | None:
         return None
 
 
+def _gap_totals_text(selection: dict[str, Any]) -> str:
+    totals = selection.get("gap_totals") or {}
+    if not totals:
+        return "none"
+    return ", ".join(f"{kind} {count}" for kind, count in totals.items())
+
+
+def _origins_digest(origins: "tuple[Origin, ...] | list[Origin]") -> str:
+    """SHA-256 over a claim's canonical origins list (D-070)."""
+
+    import json
+
+    payload = json.dumps(
+        [_origin_to_dict(origin) for origin in origins],
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def _drop_record_origins(kind: str, record: dict[str, Any]) -> list[Origin]:
     values: list[object]
-    if kind == "unit":
-        values = [record.get("origin")]
-    elif kind == "statement":
-        raw = record.get("origins")
-        values = list(raw) if isinstance(raw, list) else []
+    if kind in {"unit-run", "gap-run"}:
+        source = record.get("source")
+        refs = [record.get("first_ref"), record.get("last_ref")]
+        values = [
+            {"source": source, "ref": ref} for ref in dict.fromkeys(refs)
+        ]
     else:
+        # Statement records carry an origins digest, not origins (D-070).
         values = []
     return [origin for value in values if (origin := _origin_from_record(value))]
 
@@ -1143,16 +1429,15 @@ def _source_map_entries(
 
     dropped = bundle.selection["dropped"]
     for kind, records in (
-        ("unit", dropped["reported"]),
-        ("statement", dropped["reported_statements"]),
+        ("unit-run", dropped["unit_runs"]),
+        ("gap-run", dropped["gap_runs"]),
     ):
         for record in records:
-            record_id = record.get("id")
+            record_id = record.get("sha256")
             origins = tuple(_drop_record_origins(kind, record))
             if not isinstance(record_id, str) or not origins:
                 continue
-            key = record_id if kind == "unit" else f"statement-{record_id}"
-            entries.append((key, origins))
+            entries.append((f"run-{record_id}", origins))
     return entries
 
 
@@ -1551,8 +1836,8 @@ def _build_html(bundle: Bundle, options: _RenderOptions) -> str:
         reference_origins.extend(unit.origin for unit in presented_units)
         reference_origins.extend(gap.origin for gap in bundle.gaps)
         for kind, records in (
-            ("unit", dropped["reported"]),
-            ("statement", dropped["reported_statements"]),
+            ("unit-run", dropped["unit_runs"]),
+            ("gap-run", dropped["gap_runs"]),
         ):
             for record in records:
                 reference_origins.extend(_drop_record_origins(kind, record))
@@ -1611,14 +1896,16 @@ def _build_html(bundle: Bundle, options: _RenderOptions) -> str:
         )
     lines.extend(
         [
-            f'<div><dt>Dropped</dt><dd>{dropped["unit_count"]} units · {dropped["relation_count"]} relations · {dropped["statement_count"]} claims</dd></div>',
+            f'<div><dt>Dropped</dt><dd>{dropped["unit_count"]} units · {dropped["relation_count"]} relations · {dropped["statement_count"]} claims · {dropped["gap_count"]} gaps</dd></div>',
+            f'<div><dt>Gap totals</dt><dd>{_html_safe(_gap_totals_text(bundle.selection))}</dd></div>',
             f'<div><dt>Drop-set SHA-256</dt><dd>{dropped["digest"]}</dd></div>',
             "</dl>",
         ]
     )
     drop_groups = (
-        ("unit", dropped["reported"]),
-        ("relation", dropped["reported_relations"]),
+        ("unit-run", dropped["unit_runs"]),
+        ("gap-run", dropped["gap_runs"]),
+        ("relation-run", dropped["relation_runs"]),
         ("statement", dropped["reported_statements"]),
     )
     if any(records for _kind, records in drop_groups):
@@ -1975,7 +2262,7 @@ def _build_ansi(bundle: Bundle, options: _RenderOptions) -> str:
     ceiling = str(requested) if requested is not None else "unlimited"
     lines.append(paint("1", "Selection"))
     lines.append(
-        f"{selection['used']}/{ceiling} portable tokens "
+        f"{selection['used']}/{ceiling} bytes "
         f"({selection['counter']}, {selection['scope']}); "
         f"available {selection['available']}"
     )
@@ -1983,21 +2270,28 @@ def _build_ansi(bundle: Bundle, options: _RenderOptions) -> str:
     lines.append(
         f"dropped {dropped['unit_count']} units and "
         f"{dropped['relation_count']} relations and "
-        f"{dropped['statement_count']} summary claims"
+        f"{dropped['statement_count']} summary claims and "
+        f"{dropped['gap_count']} gaps"
     )
+    lines.append(f"gap totals {_gap_totals_text(selection)}")
     if (
         dropped["unit_count"]
         or dropped["relation_count"]
         or dropped["statement_count"]
+        or dropped["gap_count"]
     ):
         lines.append(f"drop-set sha256 {dropped['digest']}")
-        for item in dropped["reported"]:
+        for item in dropped["unit_runs"]:
             lines.append(
-                f"- {_human_drop_record('unit', item, cite=options.cite)}"
+                f"- {_human_drop_record('unit-run', item, cite=options.cite)}"
             )
-        for relation in dropped["reported_relations"]:
+        for item in dropped["gap_runs"]:
             lines.append(
-                f"- {_human_drop_record('relation', relation, cite=options.cite)}"
+                f"- {_human_drop_record('gap-run', item, cite=options.cite)}"
+            )
+        for relation in dropped["relation_runs"]:
+            lines.append(
+                f"- {_human_drop_record('relation-run', relation, cite=options.cite)}"
             )
         for statement in dropped["reported_statements"]:
             lines.append(
@@ -2023,19 +2317,25 @@ def _markdown_selection(
         f"- Selected units: **{selection['selected_units']}**",
         f"- Dropped for budget: **{dropped['unit_count']} units**, "
         f"**{dropped['relation_count']} relations**, "
-        f"**{dropped['statement_count']} summary claims**",
+        f"**{dropped['statement_count']} summary claims**, "
+        f"**{dropped['gap_count']} gaps**",
+        f"- Gap totals: {_markdown_code_span(_gap_totals_text(selection))}",
     ]
     if (
         dropped["unit_count"]
         or dropped["relation_count"]
         or dropped["statement_count"]
+        or dropped["gap_count"]
     ):
         lines.append(f"- Drop-set SHA-256: `{dropped['digest']}`")
-        for item in dropped["reported"]:
-            record = _human_drop_record("unit", item, cite=cite)
+        for item in dropped["unit_runs"]:
+            record = _human_drop_record("unit-run", item, cite=cite)
             lines.append(f"  - {_markdown_code_span(record)}")
-        for relation in dropped["reported_relations"]:
-            record = _human_drop_record("relation", relation, cite=cite)
+        for item in dropped["gap_runs"]:
+            record = _human_drop_record("gap-run", item, cite=cite)
+            lines.append(f"  - {_markdown_code_span(record)}")
+        for relation in dropped["relation_runs"]:
+            record = _human_drop_record("relation-run", relation, cite=cite)
             lines.append(f"  - {_markdown_code_span(record)}")
         for statement in dropped["reported_statements"]:
             record = _human_drop_record("statement", statement, cite=cite)
@@ -2067,6 +2367,7 @@ _BIDI_CONTROLS = frozenset(
 )
 
 
+@functools.lru_cache(maxsize=65536)
 def _ansi_safe(value: str) -> str:
     """Render untrusted terminal controls visibly instead of executing them."""
 
@@ -2132,6 +2433,7 @@ def _origin_target(origin: Origin) -> str:
     return f"{safe_source}#{quote(origin.ref, safe='/:!')}"
 
 
+@functools.lru_cache(maxsize=65536)
 def _markdown_code_span(value: str) -> str:
     """Return one inert CommonMark code span for untrusted inline text."""
 
@@ -2159,6 +2461,7 @@ def _markdown_code_span(value: str) -> str:
 _MARKDOWN_INLINE_ESCAPES = frozenset(r"\\`*_[]<>&|~^{}")
 
 
+@functools.lru_cache(maxsize=65536)
 def _markdown_text(value: str, *, inline: bool = False) -> str:
     """Escape untrusted prose without escaping renderer-owned Markdown.
 

@@ -3,7 +3,52 @@
 Commands, configuration, and output schemas may evolve during 0.x development. Entries
 before 0.2.0 record development checkpoints.
 
-## 0.3.0 — AutoTLDR becomes PanTLDR — unreleased
+## 0.4.0 — omission records that fit long documents
+
+- Breaking: budgeted output uses selection schema 3 and the `drop-v2` human wire; nothing
+  reads schema 2. Omitted units are addressed as contiguous unit runs (D-060), gaps join
+  the budget and the rest are addressed as per-source, per-kind gap runs with per-kind
+  totals always shown (D-066), and omitted relations become source-order index runs
+  (D-069). A dropped claim names its missing evidence by unit-run digests (D-068) and
+  keeps `origin_count` plus `origins_sha256` instead of its origins (D-070). Under a budget
+  `manifest.fusion.candidates` is replaced by per-signal counts and a SHA-256 of the
+  complete list (D-067), and budgeted JSON is compact (D-061). A larger budget recovers
+  everything omitted.
+- Markdown: a link lives on its host unit's `meta.references` instead of a reference
+  unit (D-062), so `manifest.versions.representation` is 3 (D-072); sections no longer
+  emit containment `describes` relations (D-065); headings rank below body text (D-063);
+  a bare token is a file reference only when it contains `/` or has a known extension,
+  so dotted keys are not files (D-064).
+- A budget too small for any output is refused much faster, with its minimum: exact for
+  `json` and `jsonl`, a minimum that retries clean for human shapes (D-073).
+- The Agent Skill starts at a 16384-byte budget sized to a host's tool-result limit, says
+  the budget is bytes, explains what `brief`, `standard` and `deep` present, and tells a
+  worker without the tool to say so and read the files itself. The plugin README documents
+  a project-scope install from a local checkout and every approval it needs.
+- MCP argument errors name the expected fields, and budget errors and the ANSI selection
+  line say bytes instead of portable tokens.
+- Output no longer depends on the working directory: gap order, run digests and the
+  candidates digest are stable across cwds, and no output names an absolute cwd or home
+  path. Budgeted output carries no timing values, so it is byte-identical across runs and
+  a retry at the reported minimum always succeeds (D-071).
+- Under a budget, human shapes (`md`, `ansi`, `html`, `pdf`) are best-effort: output is
+  always valid and in budget and the reported minimum retries clean, but need not be the
+  least possible. `json` and `jsonl` stay exact (D-073, superseding D-029's guarantee for
+  human shapes).
+- Measured with the CLI (`pantldr --model off --out json`) on PanCode v0.9.6's
+  `docs/guide` (34 Markdown files), 0.3.0 → 0.4.0. `fleet-dispatch.md`: minimum 346532 →
+  2320 bytes; at 65536 it did not fit → keeps 59 of 400 units (no gaps or relations).
+  The whole folder: minimum 7633738 → 39565 bytes, and a retry at 39565 exits 0; at
+  65536 it did not fit → keeps 34 of 3740 units, 6 of 2442 gaps and 0 of 392 relations,
+  with every omission addressed. The 0.3.0 minima carried timings and move by a few
+  bytes between runs. Budgeted `md` on the folder at 65536 takes 5 s (was about 15
+  minutes); `html` refuses in 65 s (minimum 105578) and renders at that minimum in 52 s.
+- Fitting a 64 KB budget is a CLI claim. Through the Agent Plugin the Skill keeps `json`
+  at or below the host's MCP result cap (16384 bytes in PanCode), so the whole guide folder,
+  at about 39 KB minimum, does not fit that way; ask per file, and for a large file
+  accept the reported omissions, or read the part you need with your own tools.
+
+## 0.3.0 — AutoTLDR becomes PanTLDR
 
 - Breaking: the product is PanTLDR (D-058). Install `pantldr`; the commands are `pantldr`
   and `pantldr-mcp`, the import package `pantldr`, and `pantldr[...]` the extras. Releases

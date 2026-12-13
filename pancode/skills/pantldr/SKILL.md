@@ -23,7 +23,7 @@ names it `mcp__plugin_pantldr_pantldr__pantldr_summarize` when the server comes
 from this Agent Plugin, and `mcp__pantldr__pantldr_summarize` when it is
 declared directly. When the server is not available, run the CLI with the same
 choices instead:
-`pantldr --model off --out json --detail standard --budget 65536 -- "PATH"`.
+`pantldr --model off --out json --detail standard --budget 16384 -- "PATH"`.
 
 ## The call
 
@@ -32,11 +32,20 @@ choices instead:
 - `mode`: always `"evidence"`. It needs no model and works offline.
 - `output`: `"json"` when you will reason over the result, `"md"` when you will
   quote it to the user.
-- `budget`: always set it. It is an exact byte ceiling over the whole output,
-  citations and omission records included. Start at `65536`; raise it for a
-  large collection.
-- `detail`: `"brief"` to orient, `"standard"` for ordinary work, `"deep"` for
-  an audit.
+- `budget`: always set it. It is a count of UTF-8 bytes, not model tokens: an
+  exact ceiling over the whole rendered output, citations and omission records
+  included. Start at `16384`.
+- Keep `budget` at or below the host's MCP result cap (16384 bytes in
+  PanCode). When the result reports omissions you need, double the budget
+  up to that ceiling; beyond it, narrow `sources` instead of raising it further.
+- A folder of long documents (a few megabytes) will not fit that ceiling
+  whole. Ask for evidence per file, one call per document, and combine the
+  results yourself. For a large file, accept the reported omissions, or
+  read the part you need with your own tools.
+- `detail` changes only what `md` and `ansi` show; `json` always carries the
+  whole budgeted selection. `"brief"` shows the 6 most salient units and 8
+  source rows, `"standard"` 24 of each, `"deep"` every selected unit and
+  source.
 
 A directory, archive or several sources return an MCP task that the host
 polls; wait for it rather than calling again.
@@ -61,6 +70,10 @@ and `--detail` take the same values as above.
   read the file with your own tools.
 
 ## When it fails
+
+- If neither the tool nor the CLI is available (a fleet worker, for one, may
+  not have it), say so in your report and read the files with your own tools.
+  Do not guess what PanTLDR would have returned.
 
 - A declined format names the format and the extra it needs
   (`MISSING_OPTIONAL_DEPENDENCY`); report that, and read the file with your

@@ -146,7 +146,7 @@ def _reported_used(shape: str, text: str) -> int:
     if shape == "jsonl":
         return json.loads(text.splitlines()[-1])["selection"]["used"]
     if shape == "ansi":
-        match = re.search(r"(?m)^(\d+)/unlimited portable tokens", text)
+        match = re.search(r"(?m)^(\d+)/unlimited bytes", text)
     else:
         match = re.search(
             r"Portable tokens: \*\*(\d+) / unlimited\*\*", text
@@ -189,7 +189,7 @@ def test_json_and_jsonl_keep_structured_claims_and_typed_absences():
     )
 
     payload = json.loads(render(result, output="json"))
-    assert payload["schema"] == 2
+    assert payload["schema"] == 3
     assert payload["summary"] == expected_summary
     assert payload["summary_claims"] == [
         {
@@ -213,10 +213,10 @@ def test_json_and_jsonl_keep_structured_claims_and_typed_absences():
         "ref": "source",
     }
     assert payload["relations"][0]["kind"] == "corresponds"
-    assert payload["manifest"]["versions"]["representation"] == 2
+    assert payload["manifest"]["versions"]["representation"] == 3
 
     records = [json.loads(line) for line in render(result, output="jsonl").splitlines()]
-    assert records[0]["schema"] == 2
+    assert records[0]["schema"] == 3
     assert records[0]["summary"] == expected_summary
     assert records[0]["summary_claims"] == payload["summary_claims"]
     assert records[-1]["gaps"] == payload["gaps"]
@@ -311,17 +311,21 @@ def test_budget_drop_keeps_mandatory_claim_and_orphan_but_drops_edge_atomically(
     assert payload["summary_claims"][0]["id"] == statement.id
     assert payload["gaps"][0]["kind"] == "orphan"
     assert selection["dropped"]["relation_count"] == 1
-    assert selection["dropped"]["reported_relations"] == [
-        {
-            "index": 0,
-            "src": anchor.id,
-            "dst": oversized.id,
-            "kind": "corresponds",
-            "reason": "budget",
-        }
+    assert selection["dropped"]["relation_runs"] == [
+        _relation_run(
+            {
+                "index": 0,
+                "src": anchor.id,
+                "dst": oversized.id,
+                "kind": "corresponds",
+                "reason": "budget",
+            }
+        )
     ]
     assert selection["used"] == len(
-        json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+        json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode(
+            "utf-8"
+        )
     ) + 1
 
 
@@ -375,3 +379,20 @@ def test_single_source_fallback_summary_and_legacy_string_gap_remain_supported()
     assert payload["gaps"][0]["kind"] == "extraction"
     assert result.gaps[0] == "no heading was present"
 
+
+
+def _relation_run(*records):
+    """One D-069 relation run over contiguous omitted relation records."""
+    import hashlib as _h
+    import json as _j
+
+    joined = "\n".join(
+        _j.dumps(r, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        for r in records
+    )
+    return {
+        "first_index": records[0]["index"],
+        "last_index": records[-1]["index"],
+        "count": len(records),
+        "sha256": _h.sha256(joined.encode()).hexdigest(),
+    }

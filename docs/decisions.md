@@ -10,6 +10,270 @@ that names the entry it replaces.
 
 ---
 
+## 2026-12-01 · 0.4.0 review fixes
+
+### D-073 · Human shapes are best-effort under a budget (supersedes D-029's guarantee for them)
+
+**Decided** (maintainer). Under `--budget`, `md`, `ansi`, `html` and `pdf` probe the D-029
+boundaries (empty, one unit, every claim-completion boundary, all) and bisect between
+them. Output is always valid and within budget, and a retry at the reported minimum
+always exits 0, but neither the selection nor the minimum need be the least possible.
+`json` and `jsonl` stay exact.
+
+**Why.** Human output size is not monotone in the prefix: selecting the sole member of a
+unit run removes that run's record, which can be larger than the unit (a 121-unit
+Markdown file shrinks by 94 bytes in `md` at prefix 120). Exactness therefore required
+probing every prefix, about 15 minutes for `md` on the PanCode guide folder (3740 units),
+past the plugin's 600 s MCP timeout. Measured after the change on that folder at 65536:
+`md` 5 s; `html` 65 s to refuse (minimum 105578), 52 s at that minimum.
+
+**Rejected.** Keeping the exhaustive pass, or measuring every prefix once: still minutes
+on html. A size model bounding run-record shrinkage: new design work for a guarantee
+human readers do not need.
+
+**Revisit** if a human-shape minimum is reported far above a fitting projection a user
+needed.
+
+### D-072 · Representation version 3
+
+**Decided** (maintainer). `manifest.versions.representation` is 3. D-062 moved Markdown and
+text links out of the unit stream onto their host unit's `meta.references`, which changes
+what a unit list means; a reader keyed on the representation version must see that.
+
+**Rejected.** Keeping 2 because the selection schema already moved to 3: the two versions
+name different contracts and move independently.
+
+### D-071 · Budgeted output carries no timing values
+
+**Decided** (maintainer). Under `--budget`, the manifest omits `timings` (top-level and
+fused `per_source`), and `selection.available` is measured on that same timing-free
+projection. Unbudgeted output keeps the timings.
+
+**Why.** About 70 wall-clock floats moved the output by a few bytes between identical runs,
+so a retry at the reported minimum could exit 5 and ask for more. D-015 promises an exact,
+retryable minimum; that holds only if the byte count is a function of the input.
+
+**Rejected.** Rounding or fixed-width timings: still non-deterministic content in an output
+that is otherwise byte-identical across runs and working directories.
+
+**Revisit** if a consumer needs timings under a budget; a separate channel (stderr, a log)
+keeps them out of the counted bytes.
+
+## 2026-12-01 · Maintainer decisions on relations and gaps
+
+### D-070 · Dropped claim records digest their origins
+
+**Decided.** Maintainer decision (S1). A record in
+`selection.dropped.reported_statements` keeps `id`, `missing_evidence_runs` and
+`evidence_count`, and replaces `origins` with `origin_count` plus
+`origins_sha256`, a SHA-256 over the claim's origins list as canonical compact
+JSON (sorted keys, UTF-8; `statement_origin_digest =
+sha256-canonical-json-origins-v1`). The origins are recovered by rerunning with
+a larger budget. Human drop records carry the same fields, so no-cite artifacts
+no longer list a `statement-<id>` source-map entry.
+
+**Why.** Three claims on the PanCode guide folder copied 34, 299 and 918
+origins, about 102 KB, which kept the folder minimum above 65536.
+
+### D-069 · Omitted relations are index runs
+
+**Decided.** Maintainer decision. `selection.dropped.reported_relations` and
+`unlisted_relations` are replaced by `relation_runs`. Each run covers omitted
+relations with contiguous source-order indexes and records `{first_index,
+last_index, count, sha256}`, where `sha256` is over the run's relation records
+(`{index, src, dst, kind, reason}` as canonical compact JSON, newline-joined;
+`relation_run_digest = sha256-newline-joined-canonical-relation-records-v1`).
+The human wire kind is `relation-run`. The drop-set digest covers the runs, as
+it does for unit runs. An unbudgeted rerun recovers every relation.
+
+**Why.** There were 392 concrete records on the PanCode guide folder, and a
+run is enough to address them.
+
+### D-068 · Statement omission records name missing evidence by unit runs
+
+**Decided.** Maintainer decision. A statement's omission record replaces
+`evidence_unit_ids` and `missing_evidence_unit_ids` with
+`missing_evidence_runs`, the distinct `sha256` values of the D-060 unit runs
+that contain its omitted evidence, in evidence order, plus `evidence_count`.
+The claim's origins stay in the record.
+
+> **Superseded in part (2026-12-01).** D-070 replaces the claim's origins with
+> `origin_count` and `origins_sha256`; they no longer stay in the record.
+
+**Why.** Collection claims cite thousands of units, and on the PanCode guide
+folder three records took about 190 KB. Each omitted unit is already addressed
+by its run.
+
+### D-067 · Budgeted output digests fusion candidates
+
+**Decided.** Maintainer decision. Under a budget, `manifest.fusion.candidates`
+is replaced by `{counts: {signal: n}, sha256, digest}`. `sha256` is computed
+over the complete candidate mapping as canonical compact JSON
+(`sha256-canonical-json-candidates-v1`). Unbudgeted output keeps the complete
+list, and a rerun without a budget recovers it.
+
+**Why.** On the PanCode guide folder the candidate list was about 262 KB of
+diagnostics. Every accepted candidate is already a relation in the output.
+
+### D-066 · Gaps join the budget, addressed by runs when omitted
+
+**Decided.** Maintainer decision on gap runs and totals. When a budget cannot carry every gap, the gaps
+that fit are shown in full and the rest are omitted. Omitted gaps are reported
+in `selection.dropped.gap_runs` as contiguous runs in canonical gap order, each
+run within one source and one kind: `{source, kind, first_ref, last_ref, count,
+sha256}`. The digest is SHA-256 over the newline-joined finding IDs
+(`gap_run_digest = sha256-newline-joined-gap-ids-v1`). `dropped.gap_count` gives
+the omitted count, and `selection.gap_totals` gives per-kind totals in every
+output shape, so absence is still reported when the bodies are omitted.
+Selection shows every gap when that fits. Otherwise it chooses units with every
+gap run-addressed, then shows the longest canonical gap prefix that still fits;
+this units-first ordering is an implementation choice, not part of the
+maintainer decision.
+`manifest.fusion.unresolved_references` keeps copies only for shown gaps and
+records `unresolved_references_omitted`. Gap runs enter the drop-set digest only
+when present, so digests are unchanged when every gap fits. No compatibility
+reader, and no second schema bump: schema 3 is new in this release.
+
+**Why.** Gaps were mandatory, so a collection with thousands of unresolved
+references (2442 on the PanCode guide folder) could not render under any
+ordinary budget. The manifest's duplicate gap copies alone were about 904 KB.
+
+**Open.** The guide folder still needs 538234 bytes at minimum. That is fusion
+candidate diagnostics (about 262 KB), summary-claim omission records with full
+evidence-ID lists (about 190 KB) and concrete relation records (about 52 KB).
+Relation and statement reporting await a maintainer decision.
+
+> **Resolved (2026-12-01).** D-067, D-068, D-069 and D-070 settled these. On 0.4.0
+> with D-071 the guide folder's `json` minimum is 39565 bytes, not 538234.
+
+### D-065 · Markdown and text emit no section-containment relations
+
+**Decided.** The Markdown/text extractor no longer emits a `describes` relation
+from a heading to each unit under it. Every unit's `structure` already names
+its section path, so the relation repeated it at budget cost. Other relation
+kinds, including fusion's `references`, are unchanged. Maintainer decision.
+
+**Rejected.** Keeping the relation and leaving it out only under a budget. The
+relation would still say nothing that `structure` does not already say.
+
+## 2026-12-01 · Evidence quality on long Markdown
+
+### D-064 · A bare path-shaped token must look like a file
+
+**Decided.** In `reference_specs`, which is shared by the Markdown/text,
+notebook and LaTeX extractors, a bare path-shaped token becomes a reference only
+when it contains a `/` or ends in a known file extension (`_FILE_EXTENSIONS` in
+`extract/text.py`, matched case-insensitively). Explicit Markdown link targets
+and URLs are not filtered.
+
+**Why.** Dotted configuration keys and qualified names such as `safety.limits`,
+`fleet.permissions.mode` and `run.settled` have the same shape as file names.
+Fusion reported each of them as an unresolved local-path reference. On the
+PanCode guide folder, 985 of 3427 gaps were such false references. The token
+rule's own comment already says a false reference is worse than a missed one.
+The Stage 4 dispositions and the gap and relation wire are unchanged; only the
+lexical input is more precise.
+
+**Rejected.** Requiring a slash for every bare token, because it loses real
+files like `install.ps1` and `settings.yaml`. A denylist of key-like segments,
+because it never ends. Bare extensions that are also common key segments, such
+as `app`, `map`, `key` and `out`, are deliberately not listed, so a bare
+`PanCode.app` is now a miss.
+
+### D-063 · Markdown headings rank below the body text they title
+
+**Decided.** Markdown heading units keep their content, origin and level, but
+their salience becomes `max(0.3, 0.45 - 0.02 * level)`, below prose (`0.5`) and
+code (`0.7`). Every body unit already carries its heading path in `structure`,
+and renderers show that path as the unit's label, so the outline stays visible
+without heading units outranking the text. This replaces the earlier
+`max(0.4, 1.0 - 0.1 * level)` heuristic, which was never a recorded decision.
+
+**Why.** Selection and the brief/standard presentation both rank by salience
+(D-015 for the budget prefix). With headings at 0.9-0.6, the brief view of a
+237 KB guide presented 6 bare headings and no body text, and under a budget
+headings displaced every paragraph.
+
+**Rejected.** Dropping heading units, because a section with no body would then
+have no addressable trace and section-containment relations would lose their
+source. A separate presentation-only ranking, because it would make the budget
+prefix and the human view disagree about what matters.
+
+**Revisit** if a source has headings that are themselves the content, such as a
+term list written as headings.
+
+### D-062 · Markdown and text links live on the unit that contains them
+
+**Decided.** The Markdown/text extractor no longer emits one `reference`-modality
+unit per link. Each outbound link, bare URL or path-shaped token is recorded on
+the prose or code unit whose text contains it, as
+`meta.references = [{target, label, ref_kind}]`, using the same lexical rules
+(`reference_specs`). Fusion's literal reference signal reads both REFERENCE
+units, which container extractors such as HTML, LaTeX, RST, PDF, notebooks and
+code still emit, and these hosted references. The host unit is the grounded
+source end of any `references` relation or unresolved-reference gap. The Stage 4
+dispositions are unchanged.
+
+**Why.** A reference unit's content was only the target (`commands-and-modes.md`)
+and its origin was the whole surrounding block, which the host unit already
+addresses. In `glossary.md`, 272 of 449 units were such units. They competed for
+budget and omission records without adding meaning, while the host text already
+shows the link and its label. Nothing becomes ungrounded: each link's origin is
+its host's exact block.
+
+**Rejected.** Keeping REFERENCE units but hiding them from the selection, because
+they would still be units with nothing behind them and would still cost identity
+and omission space. One REFERENCE unit per block, because it keeps a second unit
+that has the same origin as the first.
+
+---
+
+## 2026-12-01 · Omission records that fit long documents
+
+### D-061 · Budgeted JSON uses compact separators
+
+**Decided.** When a budget is set, `json` output is serialized with
+`separators=(",", ":")` and no indentation, followed by the final newline.
+Unbudgeted JSON keeps its requested indent. JSONL was already one compact record
+per line.
+
+**Why.** Under a hard byte ceiling, indentation is whitespace that displaces
+evidence. On the 237 KB `fleet-dispatch.md` guide it moved the minimum valid
+output from 75795 to 45184 bytes after D-060.
+
+**Rejected.** Compacting unbudgeted JSON too: it changes the human-facing
+default for no budget gain.
+
+### D-060 · Omitted units are reported as contiguous runs (supersedes D-015's unit inventory)
+
+**Decided.** This supersedes the unit half of D-015's omission inventory; the
+`utf8-byte-v1` counter, complete-output scope and exit-`5` minimum are unchanged.
+Omitted units are no longer listed one by one. They are listed as maximal
+contiguous runs in canonical unit order (extraction position, never `Unit.id`,
+D-026). A run never spans two sources and ends at any selected unit. Each run
+gives `source`, `first_ref`, `last_ref`, `count`, and `sha256`, the SHA-256 of
+the run's full unit IDs joined by `\n` (`unit_run_digest:
+"sha256-newline-joined-unit-ids-v1"`). Every omitted unit stays addressable
+through its run, and anything omitted is recovered by rerunning with a larger
+budget. Omitted relations and statements keep their concrete records.
+
+> **Superseded in part (2026-12-01).** Omitted relations are index runs (D-069), and a
+> dropped statement names its evidence by unit runs (D-068) and its origins by count and
+> digest (D-070); neither keeps its concrete record.
+
+This is a wire change: the JSON/JSONL schema becomes `3`, `dropped.reported`
+and `dropped.unlisted` are replaced by `dropped.unit_runs` and
+`dropped.unit_run_digest`, and the human drop records become `drop-v2`
+(`drop-v2/unit-run`). There is no compatibility reader for the old shape.
+
+**Why.** Per-unit records made the minimum valid output roughly the size of the
+source: a 237 KB guide needed 224446 bytes of JSON before a single unit could be
+shown, so the documented 65536 starting budget failed on every long document.
+
+**Rejected.** Hash-only or count-only reports (they lose the address);
+abbreviated IDs (D-014); runs ordered by ID or snapshot path (D-026); a
+compatibility reader for schema 2.
+
 ## 2026-12-01 · PanTLDR in the PanStudio portfolio
 
 ### D-059 · In an agent host, the host's model writes the prose
@@ -1154,6 +1418,12 @@ never as a replacement for the inventory. If even an empty selected set plus
 all mandatory findings and omission records does not fit, the command emits no
 stdout, exits `5`, and reports the exact retryable minimum.
 
+> **Superseded in part (2026-12-01).** The concrete inventory is gone: omitted units are
+> runs (D-060), gaps are runs (D-066), relations are index runs (D-069), and dropped
+> claims carry evidence runs and an origins digest (D-068, D-070). The budget, the exit
+> `5` contract and a retryable minimum stand; the minimum is exact for `json` and
+> `jsonl` and best-effort for human shapes (D-073).
+
 `Unit.tokens` remains the dependency-free `char4-floor-v1` diagnostic estimate;
 it is not used to prove renderer compliance. There is no model-independent
 meaning for “exact LLM tokens” without naming a tokenizer, and importing a
@@ -1165,6 +1435,10 @@ hash-only or count-only drop reports; shortened identifiers; and silently
 emitting a structurally invalid envelope when the requested budget is too
 small. A future explicit tokenizer mode may add a separately named counter, but
 must count the complete serialized payload and preserve this failure behavior.
+
+> **Superseded in part (2026-12-01).** The rejection of hash-only drop reports is
+> reversed: D-060, D-066, D-069 and D-070 address omissions by counts and SHA-256
+> digests, each recoverable by rerunning with a larger budget.
 
 ### D-014 · Semantic identities are full, origin-complete 128-bit digests
 

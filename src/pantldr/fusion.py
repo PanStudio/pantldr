@@ -1055,13 +1055,7 @@ def _literal_matches(
     traces: list[MatchTrace] = []
 
     for record in records:
-        references = sorted(
-            (unit for unit in record.extraction.units if unit.modality is Modality.REFERENCE),
-            key=lambda unit: (unit.origin.ref, unit.id),
-        )
-        for reference in references:
-            raw_target = reference.meta.get("target", reference.content)
-            ref_kind = str(reference.meta.get("ref_kind") or "unknown").casefold()
+        for reference, raw_target, ref_kind in _outbound_references(record.extraction):
             if not isinstance(raw_target, str) or not raw_target.strip():
                 traces.append(_reference_trace(reference, "rejected", "empty-target"))
                 continue
@@ -2165,12 +2159,21 @@ def _path_targets(source: str, target: str) -> tuple[str, tuple[str, ...], str |
     if source_path is None or not target_path or "://" in target_path:
         return target_path, (), None
     if os.path.isabs(target_path):
-        normalized = os.path.abspath(os.path.normpath(target_path))
+        identity = os.path.abspath(os.path.normpath(target_path))
+        normalized = posixpath.normpath(target_path.replace(os.sep, "/"))
     else:
-        normalized = os.path.abspath(
+        identity = os.path.abspath(
             os.path.normpath(os.path.join(os.path.dirname(source_path), target_path))
         )
-    return normalized, ("path:" + normalized,), os.path.basename(target_path)
+        # The reported target is relative to the input root, like the logical
+        # source it is resolved against, never to the process cwd.
+        normalized = posixpath.normpath(
+            posixpath.join(
+                posixpath.dirname(source.replace(os.sep, "/")),
+                target_path.replace(os.sep, "/"),
+            )
+        )
+    return normalized, ("path:" + identity,), os.path.basename(target_path)
 
 
 def _relative_import_targets(source: str, target: str) -> tuple[str, tuple[str, ...]]:
@@ -2215,6 +2218,35 @@ def _canonical_doi(value: str) -> str | None:
 
 def _looks_like_doi(value: str) -> bool:
     return _canonical_doi(value) is not None
+
+
+def _outbound_references(extraction: Extraction) -> list[tuple[Unit, object, str]]:
+    """Return (grounding unit, raw target, ref kind) for every outbound link.
+
+    Container extractors still emit REFERENCE units; Markdown and plain text
+    record links on the unit whose text contains them (D-062), so that unit
+    is the grounded source end of any relation the link resolves to.
+    """
+
+    items: list[tuple[tuple[str, str, int], Unit, object, str]] = []
+    for unit in extraction.units:
+        if unit.modality is Modality.REFERENCE:
+            raw_target = unit.meta.get("target", unit.content)
+            ref_kind = str(unit.meta.get("ref_kind") or "unknown").casefold()
+            items.append(((unit.origin.ref, unit.id, 0), unit, raw_target, ref_kind))
+            continue
+        hosted = unit.meta.get("references")
+        if not isinstance(hosted, list):
+            continue
+        for position, spec in enumerate(hosted):
+            if not isinstance(spec, dict):
+                continue
+            ref_kind = str(spec.get("ref_kind") or "unknown").casefold()
+            items.append(
+                ((unit.origin.ref, unit.id, position), unit, spec.get("target"), ref_kind)
+            )
+    items.sort(key=lambda item: item[0])
+    return [(unit, raw_target, ref_kind) for _key, unit, raw_target, ref_kind in items]
 
 
 def _candidate(
@@ -2356,6 +2388,9 @@ def _unresolved_key(item: UnresolvedReference) -> tuple[Any, ...]:
         item.origin.ref,
         item.reference_id,
         item.ref_kind,
+        # Links hosted on one unit share reference_id (D-062); the raw target
+        # breaks the tie without depending on the process cwd.
+        item.raw_target,
         item.normalized_target,
         item.reason,
     )

@@ -9,12 +9,11 @@ or a URL and it returns what the thing *means*, rendered into the shape the
 caller asked for. `pantldr model.xlsx` returns the formula dependency graph, not
 a grid of numbers.
 
-Released on PyPI as `autotldr` through 0.2.2; it publishes as `pantldr` from
-0.3.0. The thin Stage 1–8 MVP is complete. The same public pipeline now
-acquires a file/folder/archive/URL, fuses its addressable representation,
-optionally accepts strictly grounded model claims, and renders ANSI,
-Markdown, HTML, PDF, JSON, or JSONL. Watch and agent surfaces wrap that pipeline;
-they do not reimplement it.
+Released on PyPI as `autotldr` through 0.2.2 and as `pantldr` from 0.3.0. The thin Stage 1–8 MVP is
+complete. The same public pipeline now acquires a file/folder/archive/URL, fuses its
+addressable representation, optionally accepts strictly grounded model claims, and
+renders ANSI, Markdown, HTML, PDF, JSON, or JSONL. Watch and agent surfaces wrap that
+pipeline; they do not reimplement it.
 
 The locked Tier 0/1 inventory, bounded Tier 2 directory/repository/archive/doc-
 site acquisition, and the required Tier 3 XLSX, Parquet, SQLite, DuckDB, HDF5,

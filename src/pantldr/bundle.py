@@ -145,7 +145,7 @@ def project(result: Extraction, selected_indexes: set[int]) -> Bundle:
             ),
             "versions": {
                 "pantldr": __version__,
-                "representation": 2,
+                "representation": 3,
             },
         },
     )
