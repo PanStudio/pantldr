@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/autotldr_logo_transparent.png" alt="PanTLDR" width="180" />
+  <img src="assets/pantldr-logo.png" alt="PanTLDR" width="180" />
 </p>
 
 <h1 align="center">PanTLDR</h1>
@@ -18,8 +18,8 @@ pantldr paper.pdf results.parquet analysis.ipynb --detail deep
 pantldr ./handoff --out html --budget 262144 -o brief.html
 ```
 
-**0.4.0 is the first release on PyPI as `pantldr`;** 0.3.0 was tagged on GitHub but
-never published, and releases through 0.2.2 are on PyPI as [`autotldr`](https://pypi.org/project/autotldr/). The CLI, configuration, and
+**PanTLDR publishes to PyPI as [`pantldr`](https://pypi.org/project/pantldr/) from 0.3.0;** releases through 0.2.2
+are on PyPI as [`autotldr`](https://pypi.org/project/autotldr/). The CLI, configuration, and
 output schemas may evolve during 0.x development. [Release notes](docs/changelog.md) · [Try it](docs/try-it.md)
 
 ## Why PanTLDR
@@ -52,8 +52,8 @@ pantldr --version
 From a checkout:
 
 ```bash
-git clone https://github.com/PanStudio/autotldr.git
-cd autotldr
+git clone https://github.com/PanStudio/pantldr.git
+cd pantldr
 uv venv --python 3.12
 uv pip install -e '.[all]'
 source .venv/bin/activate
@@ -259,6 +259,9 @@ uv build
 uv run python scripts/check_release.py dist
 ```
 
+A release sets `version` and `date-released` in `CITATION.cff` before it is tagged;
+`check_release.py` fails when that version differs from the built wheel.
+
 The suite enforces lazy imports, a Tier 0 cold-start contract, warnings as errors, native
 parser behavior, source authority, grounded synthesis, exact budgets, and package contents.
 
@@ -266,8 +269,12 @@ Start with the [vision](docs/vision.md), [product contract](docs/product-alpha.m
 [technical specification](docs/spec-v1.md), and [decision log](docs/decisions.md).
 The [first-user study](docs/first-user-validation.md) remains a follow-up learning plan.
 
+## Citing
+
+To cite PanTLDR in your work, use GitHub's **Cite this repository** button on [the repository page](https://github.com/PanStudio/pantldr). It gives APA and BibTeX entries from the repository's `CITATION.cff`.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-Part of Anthony Kougkas's agentic engineering work: [akougkas.io/work/agentic-engineering](https://akougkas.io/work/agentic-engineering/)
+Part of PanStudio. Questions: contact@pancode.dev

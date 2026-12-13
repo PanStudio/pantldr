@@ -3,7 +3,7 @@
 Commands, configuration, and output schemas may evolve during 0.x development. Entries
 before 0.2.0 record development checkpoints.
 
-## 0.4.0 — omission records that fit long documents — unreleased
+## 0.4.0 — omission records that fit long documents
 
 - Breaking: budgeted output uses selection schema 3 and the `drop-v2` human wire; nothing
   reads schema 2. Omitted units are addressed as contiguous unit runs (D-060), gaps join
@@ -48,7 +48,7 @@ before 0.2.0 record development checkpoints.
   at about 39 KB minimum, does not fit that way; ask per file, and for a large file
   accept the reported omissions, or read the part you need with your own tools.
 
-## 0.3.0 — AutoTLDR becomes PanTLDR — tagged on GitHub, not published to PyPI
+## 0.3.0 — AutoTLDR becomes PanTLDR
 
 - Breaking: the product is PanTLDR (D-058). Install `pantldr`; the commands are `pantldr`
   and `pantldr-mcp`, the import package `pantldr`, and `pantldr[...]` the extras. Releases
