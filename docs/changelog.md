@@ -3,6 +3,12 @@
 Commands, configuration, and output schemas may evolve during 0.x development. Entries
 before 0.2.0 record development checkpoints.
 
+## 0.4.2 — a complete PyPI page and MCP Registry listing
+
+- The logo and documentation links in the README work on PyPI, and the package carries
+  keywords and classifiers. The code is unchanged from 0.4.1.
+- A release lists itself in the MCP Registry as `io.github.PanStudio/pantldr`.
+
 ## 0.4.1 — summaries reach the model in Claude Code
 
 - Fixed: in Claude Code the model received only size and mode fields, never the summary,
