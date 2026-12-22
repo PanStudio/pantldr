@@ -34,6 +34,7 @@ TOOL_NAME = "pantldr_summarize"
 
 _SERVER_INFO = {"name": "pantldr", "version": __version__}
 _SERVER_META = {"io.modelcontextprotocol/serverInfo": _SERVER_INFO}
+_RESULT_META_KEY = "io.github.panstudio.pantldr/result"
 _TASK_TTL_MS = 86_400_000
 _TASK_POLL_MS = 250
 _MAX_MESSAGE_BYTES = 1_048_576
@@ -681,7 +682,7 @@ def _execute_tool(arguments: dict[str, Any]) -> dict[str, Any]:
         )
         rendered = result.rendered
         mode, detail = _effective_product_fields(result, arguments)
-        structured: dict[str, Any] = {
+        fields: dict[str, Any] = {
             "format": arguments["output"],
             "byteLength": len(rendered.encode("utf-8")),
             "budget": arguments["budget"],
@@ -689,15 +690,20 @@ def _execute_tool(arguments: dict[str, Any]) -> dict[str, Any]:
             "mode": mode,
             "detail": detail,
         }
-        if arguments["output"] == "json":
-            structured["artifact"] = json.loads(rendered)
-        return {
+        response: dict[str, Any] = {
             "resultType": "complete",
             "content": [{"type": "text", "text": rendered}],
-            "structuredContent": structured,
             "isError": False,
-            "_meta": _SERVER_META,
+            "_meta": {**_SERVER_META, _RESULT_META_KEY: fields},
         }
+        # Some hosts give the model structuredContent instead of content, so it
+        # is sent only when it carries the whole result.
+        if arguments["output"] == "json":
+            response["structuredContent"] = {
+                **fields,
+                "artifact": json.loads(rendered),
+            }
+        return response
     except Exception as exc:
         code, message = _named_tool_error(exc)
         return {

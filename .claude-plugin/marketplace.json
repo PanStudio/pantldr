@@ -1,0 +1,23 @@
+{
+  "name": "pantldr",
+  "owner": {
+    "name": "PanStudio"
+  },
+  "metadata": {
+    "description": "PanTLDR turns a file, folder, archive or documentation URL into a short brief whose claims link back to their evidence."
+  },
+  "plugins": [
+    {
+      "name": "pantldr",
+      "source": "./pancode",
+      "description": "PanTLDR turns a file, folder, archive or documentation URL into a short brief whose claims link back to their evidence.",
+      "author": {
+        "name": "Anthony Kougkas"
+      },
+      "homepage": "https://github.com/PanStudio/pantldr",
+      "repository": "https://github.com/PanStudio/pantldr",
+      "license": "Apache-2.0",
+      "category": "productivity"
+    }
+  ]
+}

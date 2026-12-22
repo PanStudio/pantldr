@@ -1,7 +1,7 @@
 [project]
 name = "pantldr"
 dynamic = ["version"]
-description = "Point it at anything. Get back what it means, in the shape you asked for."
+description = "PanTLDR turns a file, folder, archive or documentation URL into a short brief whose claims link back to their evidence."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"

@@ -3,6 +3,17 @@
 Commands, configuration, and output schemas may evolve during 0.x development. Entries
 before 0.2.0 record development checkpoints.
 
+## 0.4.1 — summaries reach the model in Claude Code
+
+- Fixed: in Claude Code the model received only size and mode fields, never the summary,
+  because that host shows `structuredContent` in place of `content`. Markdown, ANSI and
+  JSONL results no longer send `structuredContent`; `json` results still do, with the whole
+  artifact. The size, budget, mode and detail fields of every result are now in `_meta`
+  under `io.github.panstudio.pantldr/result`.
+- Claude Code and Codex install the plugin, with its MCP server, from this repository's
+  marketplace files.
+- Remaining `PanStudio/autotldr` links point at `PanStudio/pantldr`.
+
 ## 0.4.0 — omission records that fit long documents
 
 - Breaking: budgeted output uses selection schema 3 and the `drop-v2` human wire; nothing

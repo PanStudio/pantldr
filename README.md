@@ -111,8 +111,20 @@ Agent hosts get PanTLDR from its Agent Plugin in [`pancode/`](pancode/README.md)
 declares PanTLDR's MCP server, started through `uvx` at the exact release, rooted at
 the home directory with hidden paths refused, and its Agent Skill asks that server for
 evidence so the host's own model writes the cited answer; no second model is configured.
-PanCode, Claude Code, and Codex load it unchanged. The plugin page covers install, the
-two PanCode approvals, the root rule and extras.
+The plugin page covers the two PanCode approvals, the root rule and extras.
+
+```bash
+# PanCode
+pancode hub install plugin:pantldr
+
+# Claude Code
+claude plugin marketplace add PanStudio/pantldr
+claude plugin install pantldr@pantldr
+
+# Codex
+codex plugin marketplace add PanStudio/pantldr
+codex plugin add pantldr@pantldr
+```
 
 ## Use it
 
@@ -278,3 +290,5 @@ To cite PanTLDR in your work, use GitHub's **Cite this repository** button on [t
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 Part of PanStudio. Questions: contact@pancode.dev
+
+<!-- mcp-name: io.github.PanStudio/pantldr -->
