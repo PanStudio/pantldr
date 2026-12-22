@@ -9,8 +9,10 @@ answer itself, citing those addresses and carrying the reported gaps. PanTLDR
 and this Agent Plugin are licensed under the Apache License 2.0.
 
 `mcp.json` carries PanCode's policy fields; `.mcp.json` declares the same server
-for Claude Code. Claude Code and Codex load `skills/` from this directory
-unchanged, and without the server the Agent Skill runs the `pantldr` CLI.
+for Claude Code and Codex. Claude Code installs this directory through the
+repository's `.claude-plugin/marketplace.json`. Codex installs the repository root,
+whose `.codex-plugin/plugin.json` points at the skill and server here. Without the
+server the Agent Skill runs the `pantldr` CLI.
 
 ## Install in PanCode
 
@@ -85,7 +87,7 @@ server from outside a session.
 
 ## Launch and pin
 
-The server starts as `uvx --from pantldr==0.4.0 pantldr-mcp`. The exact version
+The server starts as `uvx --from pantldr==0.4.1 pantldr-mcp`. The exact version
 pins what uv is asked to install, not the bytes PyPI serves for it. The first
 launch downloads the package from PyPI, so it needs network access, and `uvx` must
 be on `PATH`.
@@ -108,7 +110,7 @@ version: 1
 servers:
   - id: pantldr-project
     command: uvx
-    args: [--from, "pantldr==0.4.0", pantldr-mcp, --root, /path/to/project, --refuse-hidden-sources]
+    args: [--from, "pantldr==0.4.1", pantldr-mcp, --root, /path/to/project, --refuse-hidden-sources]
     timeoutMs: 600000
     toolActionClasses:
       pantldr_summarize: read
@@ -153,7 +155,7 @@ grant.
 The Agent Plugin installs PanTLDR without extras: the base package uses the Python
 standard library only. A file whose format needs an extra answers
 `MISSING_OPTIONAL_DEPENDENCY` and names the extra. To add one, declare the server
-in your user `mcp.yaml` as above with `--from "pantldr[pdf]==0.4.0"` (or `office`,
+in your user `mcp.yaml` as above with `--from "pantldr[pdf]==0.4.1"` (or `office`,
 `structured`, `code`, `web`, `data`, `all`). The `code` extra has wheels for
 Python 3.12 only, so add `--python`, `"3.12"` before `--from` when you use it. The
 `pdf` extra brings PyMuPDF, which is licensed AGPL.

@@ -277,8 +277,29 @@ def test_mcp_reports_effective_product_mode_and_detail(tmp_path, monkeypatch):
     )["result"]
 
     assert response["isError"] is False
-    assert response["structuredContent"]["mode"] == "evidence-fallback"
-    assert response["structuredContent"]["detail"] == "deep"
+    fields = response["_meta"]["io.github.panstudio.pantldr/result"]
+    assert fields["mode"] == "evidence-fallback"
+    assert fields["detail"] == "deep"
+
+
+@pytest.mark.parametrize("output", ["md", "ansi", "jsonl"])
+def test_text_output_is_not_hidden_behind_structured_metadata(tmp_path, output):
+    """Hosts such as Claude Code show the model only structuredContent when present."""
+
+    source = tmp_path / "notes.md"
+    source.write_text("# Purpose\n\nThe worker validates signed jobs.\n")
+
+    result = _tool_call(
+        mcp.MCPServer(), {"sources": [str(source)], "output": output}
+    )["result"]
+
+    assert result["isError"] is False
+    assert "structuredContent" not in result
+    text = result["content"][0]["text"]
+    assert "validates signed jobs" in text
+    fields = result["_meta"]["io.github.panstudio.pantldr/result"]
+    assert fields["format"] == output
+    assert fields["byteLength"] == len(text.encode("utf-8"))
 
 
 @pytest.mark.parametrize(
