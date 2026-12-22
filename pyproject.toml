@@ -7,6 +7,29 @@ requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Anthony Kougkas" }]
+keywords = [
+  "summarization",
+  "document-analysis",
+  "provenance",
+  "citations",
+  "mcp",
+  "model-context-protocol",
+  "claude-code",
+  "codex",
+  "pancode",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Topic :: Text Processing :: General",
+]
 
 # The base install stays deliberately tiny. Anything a single format needs lives
 # in an extra, and is lazy-imported at the point of use. `pantldr notes.md` must

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/pantldr-logo.png" alt="PanTLDR" width="180" />
+  <img src="https://raw.githubusercontent.com/PanStudio/pantldr/main/assets/pantldr-logo.png" alt="PanTLDR" width="180" />
 </p>
 
 <h1 align="center">PanTLDR</h1>
@@ -20,7 +20,7 @@ pantldr ./handoff --out html --budget 262144 -o brief.html
 
 **PanTLDR publishes to PyPI as [`pantldr`](https://pypi.org/project/pantldr/) from 0.3.0;** releases through 0.2.2
 are on PyPI as [`autotldr`](https://pypi.org/project/autotldr/). The CLI, configuration, and
-output schemas may evolve during 0.x development. [Release notes](docs/changelog.md) · [Try it](docs/try-it.md)
+output schemas may evolve during 0.x development. [Release notes](https://github.com/PanStudio/pantldr/blob/main/docs/changelog.md) · [Try it](https://github.com/PanStudio/pantldr/blob/main/docs/try-it.md)
 
 ## Why PanTLDR
 
@@ -72,7 +72,7 @@ pantldr formats
 ```
 
 `--model off` produces an evidence map. Ordinary commands use a configured model to write
-the prose brief. The [installation guide](docs/install-guide.md) also covers installing
+the prose brief. The [installation guide](https://github.com/PanStudio/pantldr/blob/main/docs/install-guide.md) also covers installing
 the exact wheel from a release bundle.
 
 ## Connect the AI
@@ -107,7 +107,7 @@ Routers and gateways that load models on demand may make the first request slow,
 setup's `--timeout` (default 120 seconds, maximum 300) applies to each model request.
 Use `https://` for servers you reach over untrusted networks.
 
-Agent hosts get PanTLDR from its Agent Plugin in [`pancode/`](pancode/README.md). It
+Agent hosts get PanTLDR from its Agent Plugin in [`pancode/`](https://github.com/PanStudio/pantldr/blob/main/pancode/README.md). It
 declares PanTLDR's MCP server, started through `uvx` at the exact release, rooted at
 the home directory with hidden paths refused, and its Agent Skill asks that server for
 evidence so the host's own model writes the cited answer; no second model is configured.
@@ -259,8 +259,8 @@ important citations and evaluate the result against your sources.
 
 Native parsers run with your process permissions. Generated reports can contain source
 content and paths. Exact budgeting can be slow for large collections, and full provenance
-can consume substantial JSON or PDF space. See [security and data boundaries](docs/security.md)
-and the [audit](docs/public-alpha-audit.md) for the measured limits.
+can consume substantial JSON or PDF space. See [security and data boundaries](https://github.com/PanStudio/pantldr/blob/main/docs/security.md)
+and the [audit](https://github.com/PanStudio/pantldr/blob/main/docs/public-alpha-audit.md) for the measured limits.
 
 ## Development
 
@@ -277,9 +277,9 @@ A release sets `version` and `date-released` in `CITATION.cff` before it is tagg
 The suite enforces lazy imports, a Tier 0 cold-start contract, warnings as errors, native
 parser behavior, source authority, grounded synthesis, exact budgets, and package contents.
 
-Start with the [vision](docs/vision.md), [product contract](docs/product-alpha.md),
-[technical specification](docs/spec-v1.md), and [decision log](docs/decisions.md).
-The [first-user study](docs/first-user-validation.md) remains a follow-up learning plan.
+Start with the [vision](https://github.com/PanStudio/pantldr/blob/main/docs/vision.md), [product contract](https://github.com/PanStudio/pantldr/blob/main/docs/product-alpha.md),
+[technical specification](https://github.com/PanStudio/pantldr/blob/main/docs/spec-v1.md), and [decision log](https://github.com/PanStudio/pantldr/blob/main/docs/decisions.md).
+The [first-user study](https://github.com/PanStudio/pantldr/blob/main/docs/first-user-validation.md) remains a follow-up learning plan.
 
 ## Citing
 
@@ -287,7 +287,7 @@ To cite PanTLDR in your work, use GitHub's **Cite this repository** button on [t
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache License 2.0. See [LICENSE](https://github.com/PanStudio/pantldr/blob/main/LICENSE) and [NOTICE](https://github.com/PanStudio/pantldr/blob/main/NOTICE).
 
 Part of PanStudio. Questions: contact@pancode.dev
 

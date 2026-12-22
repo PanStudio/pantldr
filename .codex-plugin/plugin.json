@@ -1,6 +1,6 @@
 {
   "name": "pantldr",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "PanTLDR turns a file, folder, archive or documentation URL into a short brief whose claims link back to their evidence.",
   "author": { "name": "Anthony Kougkas" },
   "homepage": "https://github.com/PanStudio/pantldr",
