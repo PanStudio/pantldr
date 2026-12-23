@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pantldr",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "PanTLDR turns a file, folder, archive or documentation URL into a short brief whose claims link back to their evidence.",
   "author": { "name": "Anthony Kougkas" },
   "homepage": "https://github.com/panmorphic/pantldr",

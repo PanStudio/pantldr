@@ -3,7 +3,7 @@
   "name": "io.github.panmorphic/pantldr",
   "title": "PanTLDR",
   "description": "Short, cited briefs of local files, folders and archives, with every claim linked to evidence.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "repository": {
     "url": "https://github.com/panmorphic/pantldr",
     "source": "github"
@@ -13,7 +13,7 @@
     {
       "registryType": "pypi",
       "identifier": "pantldr",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

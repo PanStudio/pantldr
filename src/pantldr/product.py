@@ -50,9 +50,9 @@ class DetailProfile:
 
 
 DETAIL_PROFILES: Mapping[str, DetailProfile] = {
-    "brief": DetailProfile("brief", 8_000, 2, 512, False, "none"),
-    "standard": DetailProfile("standard", 24_000, 4, 1_024, True, "none"),
-    "deep": DetailProfile("deep", 48_000, 6, 1_800, True, "none"),
+    "brief": DetailProfile("brief", 8_000, 2, 768, False, "none"),
+    "standard": DetailProfile("standard", 24_000, 4, 1_280, True, "none"),
+    "deep": DetailProfile("deep", 48_000, 6, 2_200, True, "none"),
 }
 
 

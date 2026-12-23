@@ -33,9 +33,9 @@ def test_detail_profiles_expand_one_simple_user_choice():
         48_000,
     ]
     assert [item.max_output_tokens for item in DETAIL_PROFILES.values()] == [
-        512,
-        1_024,
-        1_800,
+        768,
+        1_280,
+        2_200,
     ]
 
 
@@ -269,7 +269,7 @@ def test_default_cli_uses_configured_server_prose_and_detail(
     assert observed["config"].model == "served-local"
     assert observed["config"].max_claims == 6
     assert observed["config"].evidence_budget_bytes == 48_000
-    assert observed["config"].max_output_tokens == 1_800
+    assert observed["config"].max_output_tokens == 2_200
     assert observed["config"].timeout_seconds == 120.0
     assert observed["config"].endpoint == "http://127.0.0.1:1234/v1"
     assert observed["config"].reasoning_effort == "none"

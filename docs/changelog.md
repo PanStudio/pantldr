@@ -3,6 +3,17 @@
 Commands, configuration, and output schemas may evolve during 0.x development. Entries
 before 0.2.0 record development checkpoints.
 
+## 0.5.1 — summaries that finish their sentences
+
+- A claim can now be 512 bytes long instead of 320, and the model is told to write complete
+  sentences of at most 350 characters. It was never told the limit, so claims were cut off
+  mid-sentence or the whole summary was refused as `invalid-response`.
+- Each detail level allows a longer model answer to match: 768, 1,280 and 2,200 tokens for
+  brief, standard and deep.
+- Measured with one local model (Qwen4-35B-A3B) on five files at all three levels: 60 of 60
+  summaries succeeded with no claim cut off. With the old limits 34 of 45 did, and 26 of 94
+  claims were cut off.
+
 ## 0.5.0 — PanTLDR moves to Panmorphic
 
 - The project is now at <https://github.com/panmorphic/pantldr>, and its MCP Registry name is
