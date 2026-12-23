@@ -12,7 +12,7 @@
   "interface": {
     "displayName": "PanTLDR",
     "shortDescription": "Cited briefs of files, folders and archives.",
-    "developerName": "PanStudio",
+    "developerName": "Panmorphic",
     "category": "Productivity",
     "capabilities": ["Read"],
     "websiteURL": "https://github.com/panmorphic/pantldr"

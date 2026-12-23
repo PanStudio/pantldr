@@ -3,6 +3,12 @@
 Commands, configuration, and output schemas may evolve during 0.x development. Entries
 before 0.2.0 record development checkpoints.
 
+## Unreleased
+
+- Breaking: the MCP result metadata key in `_meta` moved from
+  `io.github.panstudio.pantldr/result` to `io.github.panmorphic.pantldr/result`; clients
+  reading the old key must read the new one, and there is no alias.
+
 ## 0.4.2 — a complete PyPI page and MCP Registry listing
 
 - The logo and documentation links in the README work on PyPI, and the package carries
@@ -18,7 +24,7 @@ before 0.2.0 record development checkpoints.
   under `io.github.panstudio.pantldr/result`.
 - Claude Code and Codex install the plugin, with its MCP server, from this repository's
   marketplace files.
-- Remaining `PanStudio/autotldr` links point at `PanStudio/pantldr`.
+- Remaining links to the old `autotldr` repository point at `panmorphic/pantldr`.
 
 ## 0.4.0 — omission records that fit long documents
 
@@ -82,15 +88,15 @@ before 0.2.0 record development checkpoints.
 - Removed the Stage 2 role benchmark, the Stage 5 synthesis benchmark, the alpha
   acceptance corpus and the alpha-session evaluator; their results stay in the decision log.
 
-## 0.2.2 — Apache-2.0, maintained under PanStudio — 2026-11-26
+## 0.2.2 — Apache-2.0 — 2026-11-26
 
-- AutoTLDR is now licensed under the Apache License 2.0, copyright PanStudio. It was MIT
+- AutoTLDR is now licensed under the Apache License 2.0. It was MIT
   through 0.2.1. The wheel and sdist carry `LICENSE` and `NOTICE`, the package metadata
   declares `License-Expression: Apache-2.0`, and the release bundle ships `NOTICE`.
-- The repository moved to <https://github.com/panmorphic/autotldr>. The PyPI name stays
+- The repository moved to <https://github.com/panmorphic/pantldr>. The PyPI name stays
   `autotldr`; releases publish from that repository through PyPI Trusted Publishing.
 - The PanCode pack declares `Apache-2.0`, ships `NOTICE`, points its homepage and
-  repository at PanStudio/autotldr, and launches `uvx --from autotldr==0.2.2`.
+  repository at panmorphic/pantldr, and launches `uvx --from autotldr==0.2.2`.
 
 ## 0.2.1 — published through PyPI Trusted Publishing — 2026-11-25
 

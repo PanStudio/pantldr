@@ -1,7 +1,7 @@
 {
   "name": "pantldr",
   "owner": {
-    "name": "PanStudio"
+    "name": "Panmorphic"
   },
   "metadata": {
     "description": "PanTLDR turns a file, folder, archive or documentation URL into a short brief whose claims link back to their evidence."

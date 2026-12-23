@@ -289,6 +289,6 @@ To cite PanTLDR in your work, use GitHub's **Cite this repository** button on [t
 
 Apache License 2.0. See [LICENSE](https://github.com/panmorphic/pantldr/blob/main/LICENSE) and [NOTICE](https://github.com/panmorphic/pantldr/blob/main/NOTICE).
 
-Part of PanStudio. Questions: contact@pancode.dev
+Part of Panmorphic. Questions: contact@pancode.dev
 
 <!-- mcp-name: io.github.panmorphic/pantldr -->
