@@ -3,8 +3,8 @@
   "version": "0.4.2",
   "description": "PanTLDR turns a file, folder, archive or documentation URL into a short brief whose claims link back to their evidence.",
   "author": { "name": "Anthony Kougkas" },
-  "homepage": "https://github.com/PanStudio/pantldr",
-  "repository": "https://github.com/PanStudio/pantldr",
+  "homepage": "https://github.com/panmorphic/pantldr",
+  "repository": "https://github.com/panmorphic/pantldr",
   "license": "Apache-2.0",
   "keywords": ["summarize", "evidence", "mcp"],
   "skills": "./pancode/skills/",
@@ -15,6 +15,6 @@
     "developerName": "PanStudio",
     "category": "Productivity",
     "capabilities": ["Read"],
-    "websiteURL": "https://github.com/PanStudio/pantldr"
+    "websiteURL": "https://github.com/panmorphic/pantldr"
   }
 }

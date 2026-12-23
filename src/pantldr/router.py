@@ -2784,7 +2784,7 @@ def _fetch_http(
     request = Request(
         url,
         headers={
-            "User-Agent": "PanTLDR/0.1 (+https://github.com/PanStudio/pantldr)",
+            "User-Agent": "PanTLDR/0.1 (+https://github.com/panmorphic/pantldr)",
             "Accept-Encoding": "identity",
             "Connection": "close",
         },
