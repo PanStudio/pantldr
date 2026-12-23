@@ -34,7 +34,7 @@ TOOL_NAME = "pantldr_summarize"
 
 _SERVER_INFO = {"name": "pantldr", "version": __version__}
 _SERVER_META = {"io.modelcontextprotocol/serverInfo": _SERVER_INFO}
-_RESULT_META_KEY = "io.github.panstudio.pantldr/result"
+_RESULT_META_KEY = "io.github.panmorphic.pantldr/result"
 _TASK_TTL_MS = 86_400_000
 _TASK_POLL_MS = 250
 _MAX_MESSAGE_BYTES = 1_048_576

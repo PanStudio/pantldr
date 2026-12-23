@@ -8,7 +8,7 @@ Only the bounded evidence pack for each run travels to that server.
 ## 1. Install
 
 ```bash
-git clone https://github.com/PanStudio/pantldr.git
+git clone https://github.com/panmorphic/pantldr.git
 cd pantldr
 uv venv --python 3.12
 uv pip install -e '.[all]'

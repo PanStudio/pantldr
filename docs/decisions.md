@@ -274,7 +274,7 @@ shown, so the documented 65536 starting budget failed on every long document.
 abbreviated IDs (D-014); runs ordered by ID or snapshot path (D-026); a
 compatibility reader for schema 2.
 
-## 2026-12-01 · PanTLDR in the PanStudio portfolio
+## 2026-12-01 · PanTLDR in the Panmorphic portfolio
 
 ### D-059 · In an agent host, the host's model writes the prose
 
@@ -304,7 +304,7 @@ Plugin, its server and its Agent Skill `pantldr`. Configuration moves to
 `~/.config/pantldr` and `.pantldr.toml`, environment variables to `PANTLDR_*`, watch
 artifacts to `.pantldr/`, task state to `$XDG_STATE_HOME/pantldr`, record schemas and the
 extension factory to the `pantldr` prefix. The GitHub repository stays
-`PanStudio/autotldr`; releases through 0.2.2 remain on PyPI as `autotldr`. Earlier decision
+`autotldr`; releases through 0.2.2 remain on PyPI as `autotldr`. Earlier decision
 entries and changelog sections keep the name they were written under.
 
 **Why.** The maintainer's portfolio names its products Pan*, and the product has no users

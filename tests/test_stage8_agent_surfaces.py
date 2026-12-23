@@ -277,7 +277,11 @@ def test_mcp_reports_effective_product_mode_and_detail(tmp_path, monkeypatch):
     )["result"]
 
     assert response["isError"] is False
-    fields = response["_meta"]["io.github.panstudio.pantldr/result"]
+    assert set(response["_meta"]) == {
+        "io.modelcontextprotocol/serverInfo",
+        "io.github.panmorphic.pantldr/result",
+    }
+    fields = response["_meta"]["io.github.panmorphic.pantldr/result"]
     assert fields["mode"] == "evidence-fallback"
     assert fields["detail"] == "deep"
 
@@ -297,7 +301,11 @@ def test_text_output_is_not_hidden_behind_structured_metadata(tmp_path, output):
     assert "structuredContent" not in result
     text = result["content"][0]["text"]
     assert "validates signed jobs" in text
-    fields = result["_meta"]["io.github.panstudio.pantldr/result"]
+    assert set(result["_meta"]) == {
+        "io.modelcontextprotocol/serverInfo",
+        "io.github.panmorphic.pantldr/result",
+    }
+    fields = result["_meta"]["io.github.panmorphic.pantldr/result"]
     assert fields["format"] == output
     assert fields["byteLength"] == len(text.encode("utf-8"))
 

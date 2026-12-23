@@ -56,9 +56,9 @@ data = [
 all = ["pantldr[code,data,office,pdf,structured,web]"]
 
 [project.urls]
-Homepage = "https://github.com/PanStudio/pantldr"
-Repository = "https://github.com/PanStudio/pantldr"
-Issues = "https://github.com/PanStudio/pantldr/issues"
+Homepage = "https://github.com/panmorphic/pantldr"
+Repository = "https://github.com/panmorphic/pantldr"
+Issues = "https://github.com/panmorphic/pantldr/issues"
 
 [project.scripts]
 pantldr = "pantldr.cli:main"

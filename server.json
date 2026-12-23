@@ -1,14 +1,14 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.PanStudio/pantldr",
+  "name": "io.github.panmorphic/pantldr",
   "title": "PanTLDR",
   "description": "Short, cited briefs of local files, folders and archives, with every claim linked to evidence.",
   "version": "0.4.2",
   "repository": {
-    "url": "https://github.com/PanStudio/pantldr",
+    "url": "https://github.com/panmorphic/pantldr",
     "source": "github"
   },
-  "websiteUrl": "https://github.com/PanStudio/pantldr",
+  "websiteUrl": "https://github.com/panmorphic/pantldr",
   "packages": [
     {
       "registryType": "pypi",
