@@ -3,8 +3,11 @@
 Commands, configuration, and output schemas may evolve during 0.x development. Entries
 before 0.2.0 record development checkpoints.
 
-## Unreleased
+## 0.5.0 — PanTLDR moves to Panmorphic
 
+- The project is now at <https://github.com/panmorphic/pantldr>, and its MCP Registry name is
+  `io.github.panmorphic/pantldr`. The PyPI name is unchanged. If you installed the plugin from
+  `PanStudio/pantldr`, remove that marketplace and add `panmorphic/pantldr`.
 - Breaking: the MCP result metadata key in `_meta` moved from
   `io.github.panstudio.pantldr/result` to `io.github.panmorphic.pantldr/result`; clients
   reading the old key must read the new one, and there is no alias.
